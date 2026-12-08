@@ -1,19 +1,20 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
-import { AddAttendancePage } from '@/features/attendance/pages/AddAttendancePage'
-import { AttendanceCalendarPage } from '@/features/attendance/pages/AttendanceCalendarPage'
+import { AppShell } from '@/components/layout/AppShell'
 import { AttendancePage } from '@/features/attendance/pages/AttendancePage'
-import { AttendanceRecordPage } from '@/features/attendance/pages/AttendanceRecordPage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AddEmployeePage } from '@/features/employees/pages/AddEmployeePage'
 import { EmployeePage } from '@/features/employees/pages/EmployeePage'
 import { EmployeesPage } from '@/features/employees/pages/EmployeesPage'
 import { getAccessToken } from '@/services/token'
-import { GuestOnly, RequireAuth } from '@/routes/guards'
+import { GuestOnly, HomeRedirect, RequirePermission } from '@/routes/guards'
+
+function RequireAuth() {
+  if (!getAccessToken()) return <Navigate to="/login" replace />
+  return <AppShell />
+}
 
 export function AppRoutes() {
-  const home = getAccessToken() ? '/dashboard' : '/login'
-
   return (
     <Routes>
       <Route
@@ -24,71 +25,37 @@ export function AppRoutes() {
           </GuestOnly>
         }
       />
-      <Route
-        path="/dashboard"
-        element={
-          <RequireAuth>
-            <DashboardPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/employees"
-        element={
-          <RequireAuth>
-            <EmployeesPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/employees/new"
-        element={
-          <RequireAuth>
-            <AddEmployeePage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/employees/:employeeId"
-        element={
-          <RequireAuth>
-            <EmployeePage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/attendance"
-        element={
-          <RequireAuth>
-            <AttendancePage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/attendance/new"
-        element={
-          <RequireAuth>
-            <AddAttendancePage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/attendance/calendar"
-        element={
-          <RequireAuth>
-            <AttendanceCalendarPage />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/attendance/:attendanceId"
-        element={
-          <RequireAuth>
-            <AttendanceRecordPage />
-          </RequireAuth>
-        }
-      />
-      <Route path="*" element={<Navigate to={home} replace />} />
+      <Route element={<RequireAuth />}>
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route
+          path="/employees"
+          element={
+            <RequirePermission permission="employees.read">
+              <EmployeesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/employees/new"
+          element={
+            <RequirePermission permission="employees.write">
+              <AddEmployeePage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/employees/:employeeId"
+          element={
+            <RequirePermission permission="employees.read">
+              <EmployeePage />
+            </RequirePermission>
+          }
+        />
+        <Route path="/attendance/calendar" element={<Navigate to="/attendance?view=week" replace />} />
+        <Route path="/attendance" element={<AttendancePage />} />
+      </Route>
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="*" element={<HomeRedirect />} />
     </Routes>
   )
 }

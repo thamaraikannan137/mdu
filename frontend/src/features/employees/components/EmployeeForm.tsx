@@ -1,37 +1,63 @@
-import { Alert, Button, Form } from 'antd'
-import { useNavigate } from 'react-router-dom'
-import { EmployeeFields } from '@/features/employees/components/EmployeeFields'
+import { useState, type FormEvent } from 'react'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import { EmployeeFields, validateEmployee } from '@/features/employees/components/EmployeeFields'
 import type { EmployeeInput } from '@/features/employees/employeeApi'
-import { useCreateEmployee } from '@/features/employees/useCreateEmployee'
 
-export function EmployeeForm() {
-  const navigate = useNavigate()
-  const [form] = Form.useForm<EmployeeInput>()
-  const createEmployee = useCreateEmployee()
+export type EmployeeFormProps = {
+  values: EmployeeInput
+  onChange: (values: EmployeeInput) => void
+  onSubmit: (values: EmployeeInput) => void
+  onCancel?: () => void
+  pending: boolean
+  errorMessage?: string
+  submitLabel: string
+  requirePassword?: boolean
+}
 
-  function handleFinish(values: EmployeeInput) {
-    createEmployee.mutate(values, {
-      onSuccess() {
-        navigate('/employees')
-      },
-    })
+export function EmployeeForm({
+  values,
+  onChange,
+  onSubmit,
+  onCancel,
+  pending,
+  errorMessage,
+  submitLabel,
+  requirePassword = false,
+}: EmployeeFormProps) {
+  const [formError, setFormError] = useState<string | null>(null)
+  const message = formError ?? errorMessage ?? null
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const problem = validateEmployee(values, requirePassword)
+    setFormError(problem)
+    if (problem) return
+    onSubmit(values)
   }
 
   return (
-    <Form<EmployeeInput>
-      form={form}
-      layout="vertical"
-      className="w-full max-w-4xl"
-      onFinish={handleFinish}
-      disabled={createEmployee.isPending}
-    >
-      {createEmployee.isError ? (
-        <Alert type="error" title={createEmployee.error.message} showIcon />
-      ) : null}
-      <EmployeeFields />
-      <Button type="primary" htmlType="submit" loading={createEmployee.isPending} className="w-full sm:w-auto">
-        Add employee
-      </Button>
-    </Form>
+    <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+      {message ? <Alert severity="error">{message}</Alert> : null}
+      <EmployeeFields
+        values={values}
+        disabled={pending}
+        requirePassword={requirePassword}
+        onChange={(next) => {
+          setFormError(null)
+          onChange(next)
+        }}
+      />
+      <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        {onCancel ? (
+          <Button type="button" variant="text" onClick={onCancel} disabled={pending} className="w-full sm:w-auto">
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="submit" variant="contained" loading={pending} className="w-full sm:w-auto">
+          {submitLabel}
+        </Button>
+      </div>
+    </form>
   )
 }

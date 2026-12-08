@@ -1,36 +1,54 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ListParams } from '@/utils/listQuery'
 import {
-  getEmployee,
-  listEmployees,
+  createEmployee,
+  fetchEmployee,
+  fetchEmployees,
+  fetchRoles,
   updateEmployee,
   type EmployeeInput,
-} from './employeeApi'
-import { employeeKeys } from './employeeKeys'
+} from '@/features/employees/employeeApi'
+import { employeeKeys } from '@/features/employees/employeeKeys'
+import type { ListParams } from '@/utils/listQuery'
 
 export function useEmployees(params: ListParams) {
   return useQuery({
     queryKey: employeeKeys.list(params),
-    queryFn: () => listEmployees(params),
+    queryFn: () => fetchEmployees(params),
   })
 }
 
-export function useEmployee(id: string) {
+export function useRoles() {
   return useQuery({
-    queryKey: employeeKeys.detail(id),
-    queryFn: () => getEmployee(id),
-    enabled: id.length > 0,
+    queryKey: [...employeeKeys.all, 'roles'] as const,
+    queryFn: fetchRoles,
   })
 }
 
-export function useUpdateEmployee(id: string) {
-  const queryClient = useQueryClient()
+export function useEmployee(employeeId: string) {
+  return useQuery({
+    queryKey: employeeKeys.detail(employeeId),
+    queryFn: () => fetchEmployee(employeeId),
+    enabled: employeeId !== '',
+  })
+}
 
+export function useCreateEmployee() {
+  const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (input: EmployeeInput) => updateEmployee(id, input),
+    mutationFn: (input: EmployeeInput) => createEmployee(input),
+    onSuccess() {
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+    },
+  })
+}
+
+export function useUpdateEmployee(employeeId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (input: EmployeeInput) => updateEmployee(employeeId, input),
     onSuccess(employee) {
-      queryClient.setQueryData(employeeKeys.detail(id), employee)
-      queryClient.invalidateQueries({ queryKey: employeeKeys.lists() })
+      queryClient.setQueryData(employeeKeys.detail(employee.id), employee)
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all })
     },
   })
 }

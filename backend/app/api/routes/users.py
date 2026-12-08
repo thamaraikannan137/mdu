@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_permission
 from app.core.database import get_db
 from app.models.user import User
 from app.schemas.page import Page
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get("", response_model=Page[UserRead])
 async def get_users(
     session: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: object = Depends(require_permission("employees.read")),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     q: str | None = Query(default=None, max_length=200),

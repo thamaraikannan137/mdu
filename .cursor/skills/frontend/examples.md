@@ -7,9 +7,9 @@
 ```tsx
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { StyleProvider } from '@ant-design/cssinjs'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { ConfigProvider } from 'antd'
+import CssBaseline from '@mui/material/CssBaseline'
+import { StyledEngineProvider, ThemeProvider } from '@mui/material/styles'
 import { Provider } from 'react-redux'
 import { BrowserRouter } from 'react-router-dom'
 import { queryClient } from '@/app/queryClient'
@@ -27,13 +27,14 @@ createRoot(rootElement).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
-        <StyleProvider layer>
-          <ConfigProvider theme={theme}>
+        <StyledEngineProvider injectFirst>
+          <ThemeProvider theme={theme}>
+            <CssBaseline />
             <BrowserRouter>
               <App />
             </BrowserRouter>
-          </ConfigProvider>
-        </StyleProvider>
+          </ThemeProvider>
+        </StyledEngineProvider>
       </Provider>
     </QueryClientProvider>
   </StrictMode>,
@@ -55,8 +56,6 @@ export function App() {
 `src/index.css`
 
 ```css
-@layer theme, base, antd, components, utilities;
-
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
 ```
@@ -64,16 +63,18 @@ export function App() {
 `src/app/theme.ts`
 
 ```ts
-import type { ThemeConfig } from 'antd'
+import { createTheme } from '@mui/material/styles'
 
-export const theme: ThemeConfig = {
-  token: {
-    colorPrimary: '#1677ff',
+export const theme = createTheme({
+  palette: {
+    primary: {
+      main: '#1677ff',
+    },
   },
-}
+})
 ```
 
-Change product color in `theme.ts`. Do not override `.ant-*` in CSS.
+Change product color in `theme.ts`. Do not override `.Mui*` in CSS.
 
 ## API client
 
@@ -273,39 +274,49 @@ export function useLogin() {
 `src/features/auth/components/LoginForm.tsx`
 
 ```tsx
-import { Alert, Button, Form, Input } from 'antd'
+import { useState, type FormEvent } from 'react'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import TextField from '@mui/material/TextField'
 import type { Credentials } from '@/features/auth/authApi'
 import { useLogin } from '@/features/auth/useLogin'
 
 export function LoginForm() {
   const loginMutation = useLogin()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
 
-  function handleFinish(values: Credentials) {
-    loginMutation.mutate(values)
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const credentials: Credentials = { email, password }
+    loginMutation.mutate(credentials)
   }
 
   return (
-    <Form<Credentials>
-      layout="vertical"
-      className="mx-auto flex w-full max-w-sm flex-col gap-2"
-      onFinish={handleFinish}
-      disabled={loginMutation.isPending}
-    >
-      {loginMutation.isError ? (
-        <Alert type="error" message={loginMutation.error.message} showIcon />
-      ) : null}
-      <Form.Item label="Email" name="email" rules={[{ required: true, type: 'email' }]}>
-        <Input />
-      </Form.Item>
-      <Form.Item label="Password" name="password" rules={[{ required: true }]}>
-        <Input.Password />
-      </Form.Item>
-      <Button type="primary" htmlType="submit" loading={loginMutation.isPending} block>
+    <form className="mx-auto flex w-full max-w-sm flex-col gap-4" onSubmit={handleSubmit}>
+      {loginMutation.isError ? <Alert severity="error">{loginMutation.error.message}</Alert> : null}
+      <TextField
+        label="Email"
+        type="email"
+        required
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        disabled={loginMutation.isPending}
+      />
+      <TextField
+        label="Password"
+        type="password"
+        required
+        value={password}
+        onChange={(event) => setPassword(event.target.value)}
+        disabled={loginMutation.isPending}
+      />
+      <Button type="submit" variant="contained" loading={loginMutation.isPending} fullWidth>
         Sign in
       </Button>
-    </Form>
+    </form>
   )
 }
 ```
 
-Ant Design `Form` owns the draft fields. Tailwind only sets the form's width and spacing. React Query owns the request and the cached user.
+The component owns the draft fields. Tailwind only sets the form's width and spacing. React Query owns the request and the cached user.

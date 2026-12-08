@@ -1,20 +1,29 @@
 import type { ReactNode } from 'react'
+import CircularProgress from '@mui/material/CircularProgress'
 import { Navigate } from 'react-router-dom'
+import { useSession } from '@/features/auth/useSession'
 import { getAccessToken } from '@/services/token'
 
-type GuardProps = {
-  children: ReactNode
-}
-
-export function RequireAuth({ children }: GuardProps) {
-  if (!getAccessToken()) {
-    return <Navigate to="/login" replace />
-  }
+export function GuestOnly({ children }: { children: ReactNode }) {
+  if (getAccessToken()) return <Navigate to="/dashboard" replace />
   return children
 }
 
-export function GuestOnly({ children }: GuardProps) {
-  if (getAccessToken()) {
+export function HomeRedirect() {
+  return <Navigate to={getAccessToken() ? '/dashboard' : '/login'} replace />
+}
+
+export function RequirePermission({ permission, children }: { permission: string; children: ReactNode }) {
+  const session = useSession()
+  if (!getAccessToken()) return <Navigate to="/login" replace />
+  if (session.isPending) {
+    return (
+      <div className="flex justify-center p-8">
+        <CircularProgress />
+      </div>
+    )
+  }
+  if (session.isError || !session.data?.permissions.includes(permission)) {
     return <Navigate to="/dashboard" replace />
   }
   return children

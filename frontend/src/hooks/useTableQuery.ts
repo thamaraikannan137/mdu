@@ -1,44 +1,52 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SortOrder, TableChange, TableQuery } from '@/utils/listQuery'
 
-export function useTableQuery(defaultSort: string, defaultOrder: SortOrder = 'ascend') {
+export function useTableQuery(defaultSort: string, defaultOrder: SortOrder = 'asc') {
   const [search, setSearch] = useState('')
-  const [appliedSearch, setAppliedSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
   const [sortField, setSortField] = useState(defaultSort)
   const [sortOrder, setSortOrder] = useState<SortOrder>(defaultOrder)
+  const skipPageReset = useRef(true)
 
   useEffect(() => {
-    const timer = window.setTimeout(() => setAppliedSearch(search.trim()), 300)
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim())
+    }, 300)
     return () => window.clearTimeout(timer)
   }, [search])
 
-  const [seenSearch, setSeenSearch] = useState(appliedSearch)
-  const pageForQuery = appliedSearch === seenSearch ? page : 1
-  if (appliedSearch !== seenSearch) {
-    setSeenSearch(appliedSearch)
+  useEffect(() => {
+    if (skipPageReset.current) {
+      skipPageReset.current = false
+      return
+    }
     setPage(1)
-  }
+  }, [debouncedSearch])
 
   function onChange(change: TableChange) {
-    const nextField = change.sortField ?? defaultSort
-    const nextOrder = change.sortOrder ?? defaultOrder
-    const sizeChanged = change.pageSize !== pageSize
-    const sortChanged = nextField !== sortField || nextOrder !== sortOrder
-    setPageSize(change.pageSize)
-    setPage(sizeChanged || sortChanged ? 1 : change.page)
-    setSortField(nextField)
-    setSortOrder(nextOrder)
+    if (change.pageSize !== undefined) {
+      setPageSize(change.pageSize)
+      setPage(1)
+      return
+    }
+    if (change.sortField !== undefined || change.sortOrder !== undefined) {
+      if (change.sortField !== undefined) setSortField(change.sortField)
+      if (change.sortOrder !== undefined) setSortOrder(change.sortOrder)
+      setPage(1)
+      return
+    }
+    if (change.page !== undefined) setPage(change.page)
   }
 
   const query: TableQuery = {
-    search: appliedSearch,
-    page: pageForQuery,
+    search: debouncedSearch,
+    page,
     pageSize,
     sortField,
     sortOrder,
   }
 
-  return { search, onSearch: setSearch, onChange, query }
+  return { search, query, onSearch: setSearch, onChange }
 }

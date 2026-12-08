@@ -3,15 +3,16 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_access, require_permission
 from app.core.database import get_db
-from app.models.user import User
 from app.schemas.employee import EmployeeCreate, EmployeeRead, EmployeeUpdate
 from app.schemas.page import Page
+from app.services.access import Access
 from app.services.employees import (
     EmployeeEmailAlreadyUsed,
     EmployeeNotFound,
     EmployeeSort,
+    RoleNotFound,
     SortOrder,
     create_employee,
     get_employee,
@@ -26,19 +27,21 @@ router = APIRouter(prefix="/employees", tags=["employees"])
 async def post_employee(
     data: EmployeeCreate,
     session: AsyncSession = Depends(get_db),
-    current: User = Depends(get_current_user),
+    access: Access = Depends(require_permission("employees.write")),
 ) -> EmployeeRead:
     try:
-        employee = await create_employee(session, data, actor_id=current.id)
+        employee = await create_employee(session, data, actor_id=access.user.id)
     except EmployeeEmailAlreadyUsed:
         raise HTTPException(status_code=409, detail="Email already used")
+    except RoleNotFound:
+        raise HTTPException(status_code=422, detail="Choose a role")
     return EmployeeRead.model_validate(employee)
 
 
 @router.get("", response_model=Page[EmployeeRead])
 async def get_employees(
     session: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: Access = Depends(require_permission("employees.read")),
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     q: str | None = Query(default=None, max_length=200),
@@ -54,8 +57,10 @@ async def get_employees(
 async def get_employee_by_id(
     employee_id: UUID,
     session: AsyncSession = Depends(get_db),
-    _: User = Depends(get_current_user),
+    access: Access = Depends(get_access),
 ) -> EmployeeRead:
+    if not access.allows("employees.read") and (access.employee is None or access.employee.id != employee_id):
+        raise HTTPException(status_code=403, detail="You can only view your own data")
     try:
         employee = await get_employee(session, employee_id)
     except EmployeeNotFound:
@@ -68,13 +73,15 @@ async def patch_employee(
     employee_id: UUID,
     data: EmployeeUpdate,
     session: AsyncSession = Depends(get_db),
-    current: User = Depends(get_current_user),
+    access: Access = Depends(require_permission("employees.write")),
 ) -> EmployeeRead:
     try:
         employee = await get_employee(session, employee_id)
-        updated = await update_employee(session, employee, data, actor_id=current.id)
+        updated = await update_employee(session, employee, data, actor_id=access.user.id)
     except EmployeeNotFound:
         raise HTTPException(status_code=404, detail="Employee not found")
     except EmployeeEmailAlreadyUsed:
         raise HTTPException(status_code=409, detail="Email already used")
+    except RoleNotFound:
+        raise HTTPException(status_code=422, detail="Choose a role")
     return EmployeeRead.model_validate(updated)

@@ -1,11 +1,20 @@
 import { api } from '@/services/api'
 import { toQueryString, type ListParams } from '@/utils/listQuery'
 
-export interface Employee {
+export type Role = {
+  id: string
+  name: string
+  description: string
+  permissions: string[]
+}
+
+export type Employee = {
   id: string
   name: string
   email: string
   job_title: string
+  role: { id: string; name: string }
+  can_sign_in: boolean
   phone: string
   address: string
   city: string
@@ -18,9 +27,11 @@ export interface Employee {
   updated_by: string | null
 }
 
-export interface EmployeeInput {
+export type EmployeeInput = {
   name: string
   email: string
+  password: string
+  role_id: string
   job_title: string
   phone: string
   address: string
@@ -30,25 +41,62 @@ export interface EmployeeInput {
   pincode: string
 }
 
-export interface EmployeePage {
+export type EmployeePage = {
   items: Employee[]
   total: number
   limit: number
   offset: number
 }
 
-export function listEmployees(params: ListParams): Promise<EmployeePage> {
+export function emptyEmployeeInput(): EmployeeInput {
+  return {
+    name: '',
+    email: '',
+    password: '',
+    role_id: '',
+    job_title: '',
+    phone: '',
+    address: '',
+    city: '',
+    state: '',
+    country: '',
+    pincode: '',
+  }
+}
+
+export function toEmployeeInput(employee: Employee): EmployeeInput {
+  return {
+    name: employee.name,
+    email: employee.email,
+    password: '',
+    role_id: employee.role.id,
+    job_title: employee.job_title,
+    phone: employee.phone,
+    address: employee.address,
+    city: employee.city,
+    state: employee.state,
+    country: employee.country,
+    pincode: employee.pincode,
+  }
+}
+
+export function fetchEmployees(params: ListParams): Promise<EmployeePage> {
   return api.get<EmployeePage>(`/employees?${toQueryString(params)}`)
 }
 
-export function getEmployee(id: string): Promise<Employee> {
-  return api.get<Employee>(`/employees/${id}`)
+export function fetchEmployee(employeeId: string): Promise<Employee> {
+  return api.get<Employee>(`/employees/${employeeId}`)
 }
 
 export function createEmployee(input: EmployeeInput): Promise<Employee> {
   return api.post<Employee>('/employees', input)
 }
 
-export function updateEmployee(id: string, input: EmployeeInput): Promise<Employee> {
-  return api.patch<Employee>(`/employees/${id}`, input)
+export function updateEmployee(employeeId: string, input: EmployeeInput): Promise<Employee> {
+  const { password, ...details } = input
+  return api.patch<Employee>(`/employees/${employeeId}`, password ? input : details)
+}
+
+export function fetchRoles(): Promise<Role[]> {
+  return api.get<Role[]>('/roles')
 }

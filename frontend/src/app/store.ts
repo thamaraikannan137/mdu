@@ -1,8 +1,12 @@
 import { configureStore } from '@reduxjs/toolkit'
 
+function appReducer(state: Record<string, never> = {}) {
+  return state
+}
+
 export const store = configureStore({
   reducer: {
-    app: (state: Record<string, never> = {}) => state,
+    app: appReducer,
   },
 })
 

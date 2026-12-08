@@ -1,198 +1,152 @@
-import { Alert, Card, Empty, Input, Pagination, Select, Spin, Table } from 'antd'
-import type { TableColumnsType, TableProps } from 'antd'
-import { useIsMobile } from '@/hooks/useIsMobile'
+import type { ReactNode } from 'react'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TablePagination from '@mui/material/TablePagination'
+import TableRow from '@mui/material/TableRow'
+import TableSortLabel from '@mui/material/TableSortLabel'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
 import type { SortOrder, TableChange } from '@/utils/listQuery'
 
-export type DataTableProps<T extends object> = {
-  columns: TableColumnsType<T>
+export type DataColumn<T> = {
+  key: string
+  title: string
+  sortable?: boolean
+  render: (row: T) => ReactNode
+}
+
+export type DataTableProps<T> = {
+  columns: DataColumn<T>[]
   rows: T[]
-  rowKey: keyof T & string
-  isPending: boolean
-  errorMessage?: string
-  emptyText: string
+  rowKey: (row: T) => string
   total: number
   page: number
   pageSize: number
   search: string
-  sortField?: string
-  sortOrder?: SortOrder
-  searchPlaceholder?: string
+  sortField: string
+  sortOrder: SortOrder
+  searchPlaceholder: string
+  emptyText: string
   onSearch: (value: string) => void
   onChange: (change: TableChange) => void
   onRowClick?: (row: T) => void
 }
 
-type ColumnField = {
-  key: string
-  title: string
-  sortable: boolean
-}
-
-function columnFields<T extends object>(columns: TableColumnsType<T>): ColumnField[] {
-  return columns.flatMap((column) => {
-    if (!('dataIndex' in column) || typeof column.dataIndex !== 'string') return []
-    const title = typeof column.title === 'string' ? column.title : column.dataIndex
-    return [{ key: column.dataIndex, title, sortable: column.sorter === true }]
-  })
-}
-
-function cellText(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number') return String(value)
-  return ''
-}
-
-function sortedColumns<T extends object>(
-  columns: TableColumnsType<T>,
-  sortField: string | undefined,
-  sortOrder: SortOrder | undefined,
-): TableColumnsType<T> {
-  return columns.map((column) => {
-    if (!('dataIndex' in column) || column.sorter !== true) return column
-    const field = typeof column.dataIndex === 'string' ? column.dataIndex : undefined
-    return { ...column, sortOrder: field === sortField ? sortOrder : null }
-  })
-}
-
-export function DataTable<T extends object>({
+export function DataTable<T>({
   columns,
   rows,
   rowKey,
-  isPending,
-  errorMessage,
-  emptyText,
   total,
   page,
   pageSize,
   search,
   sortField,
   sortOrder,
-  searchPlaceholder = 'Search',
+  searchPlaceholder,
+  emptyText,
   onSearch,
   onChange,
   onRowClick,
 }: DataTableProps<T>) {
-  const isMobile = useIsMobile()
-  const fields = columnFields(columns)
-  const sortChoices = fields
-    .filter((field) => field.sortable)
-    .flatMap((field) => [
-      { value: `${field.key}:ascend`, label: `${field.title} A–Z` },
-      { value: `${field.key}:descend`, label: `${field.title} Z–A` },
-    ])
-
-  const handleChange: TableProps<T>['onChange'] = (pagination, _filters, sorter) => {
-    const active = Array.isArray(sorter) ? sorter[0] : sorter
-    const field = typeof active?.field === 'string' ? active.field : undefined
-    const order = active?.order === 'ascend' || active?.order === 'descend' ? active.order : undefined
-    onChange({
-      page: pagination.current ?? 1,
-      pageSize: pagination.pageSize ?? pageSize,
-      sortField: order ? field : undefined,
-      sortOrder: order,
-    })
-  }
-
-  function changePage(nextPage: number, nextPageSize: number) {
-    onChange({
-      page: nextPageSize === pageSize ? nextPage : 1,
-      pageSize: nextPageSize,
-      sortField,
-      sortOrder,
-    })
+  function sortBy(key: string) {
+    if (sortField === key) {
+      onChange({ sortOrder: sortOrder === 'asc' ? 'desc' : 'asc' })
+      return
+    }
+    onChange({ sortField: key, sortOrder: 'asc' })
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex w-full flex-col gap-3 md:max-w-xs">
-        <Input
-          allowClear
-          placeholder={searchPlaceholder}
-          value={search}
-          onChange={(event) => onSearch(event.target.value)}
-          className="w-full"
-        />
-        {isMobile && sortChoices.length > 0 ? (
-          <Select
-            className="w-full"
-            value={sortField && sortOrder ? `${sortField}:${sortOrder}` : undefined}
-            options={sortChoices}
-            onChange={(value: string) => {
-              const [field, order] = value.split(':')
-              onChange({
-                page: 1,
-                pageSize,
-                sortField: field,
-                sortOrder: order === 'descend' ? 'descend' : 'ascend',
-              })
-            }}
-          />
-        ) : null}
-      </div>
-      {errorMessage ? <Alert type="error" title={errorMessage} showIcon /> : null}
-      {isMobile ? (
-        <div className="flex flex-col gap-3">
-          {isPending ? <Spin /> : null}
-          {!isPending && rows.length === 0 ? <Empty description={emptyText} /> : null}
-          {rows.map((row) => {
-            const [primary, ...details] = fields
-            return (
-              <Card
-                key={String(row[rowKey])}
-                size="small"
-                title={primary ? cellText(row[primary.key as keyof T]) : undefined}
-                hoverable={Boolean(onRowClick)}
-                onClick={onRowClick ? () => onRowClick(row) : undefined}
-                className={onRowClick ? 'cursor-pointer' : undefined}
-              >
-                {details.length > 0 ? (
-                  <dl className="flex flex-col gap-2">
-                    {details.map((field) => (
-                      <div key={field.key} className="flex flex-col">
-                        <dt className="text-xs text-neutral-500">{field.title}</dt>
-                        <dd className="break-words">{cellText(row[field.key as keyof T])}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                ) : null}
-              </Card>
-            )
-          })}
-          <Pagination
-            current={page}
-            pageSize={pageSize}
-            total={total}
-            size="small"
-            showSizeChanger
-            pageSizeOptions={[10, 20, 50, 100]}
-            onChange={changePage}
-          />
-        </div>
+    <div className="flex flex-col gap-3">
+      <TextField
+        label="Search"
+        size="small"
+        value={search}
+        placeholder={searchPlaceholder}
+        onChange={(event) => onSearch(event.target.value)}
+        className="w-full md:max-w-xs"
+      />
+      {rows.length === 0 ? (
+        <Typography color="text.secondary">{emptyText}</Typography>
       ) : (
-        <Table<T>
-          rowKey={rowKey}
-          dataSource={rows}
-          columns={sortedColumns(columns, sortField, sortOrder)}
-          loading={isPending}
-          onChange={handleChange}
-          locale={{ emptyText: isPending ? <Spin /> : <Empty description={emptyText} /> }}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: true,
-            pageSizeOptions: [10, 20, 50, 100],
-            showTotal: (count, range) => `${range[0]}-${range[1]} of ${count}`,
-          }}
-          onRow={
-            onRowClick
-              ? (row) => ({
-                  onClick: () => onRowClick(row),
-                  className: 'cursor-pointer',
-                })
-              : undefined
-          }
-        />
+        <>
+          <ul className="m-0 flex list-none flex-col gap-3 p-0 md:hidden">
+            {rows.map((row) => {
+              const title = columns[0]
+              const rest = columns.slice(1)
+              return (
+                <li key={rowKey(row)}>
+                  <button
+                    type="button"
+                    className="w-full rounded-lg border border-slate-200 bg-white p-4 text-left"
+                    onClick={() => onRowClick?.(row)}
+                  >
+                    {title ? <div className="text-base font-medium">{title.render(row)}</div> : null}
+                    <dl className="mt-3 flex flex-col gap-2">
+                      {rest.map((column) => (
+                        <div key={column.key} className="flex items-start justify-between gap-3">
+                          <dt className="text-sm text-slate-500">{column.title}</dt>
+                          <dd className="text-right text-sm">{column.render(row)}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden overflow-hidden rounded-lg border border-slate-200 bg-white md:block">
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  {columns.map((column) => (
+                    <TableCell key={column.key} sortDirection={sortField === column.key ? sortOrder : false}>
+                      {column.sortable ? (
+                        <TableSortLabel
+                          active={sortField === column.key}
+                          direction={sortField === column.key ? sortOrder : 'asc'}
+                          onClick={() => sortBy(column.key)}
+                        >
+                          {column.title}
+                        </TableSortLabel>
+                      ) : (
+                        column.title
+                      )}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow
+                    key={rowKey(row)}
+                    hover={Boolean(onRowClick)}
+                    onClick={() => onRowClick?.(row)}
+                    className={onRowClick ? 'cursor-pointer' : undefined}
+                  >
+                    {columns.map((column) => (
+                      <TableCell key={column.key} className="whitespace-normal">
+                        {column.render(row)}
+                      </TableCell>
+                    ))}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
       )}
+      <TablePagination
+        component="div"
+        count={total}
+        page={Math.max(page - 1, 0)}
+        rowsPerPage={pageSize}
+        onPageChange={(_, nextPage) => onChange({ page: nextPage + 1 })}
+        onRowsPerPageChange={(event) => onChange({ pageSize: Number(event.target.value) })}
+        rowsPerPageOptions={[10, 20, 50]}
+      />
     </div>
   )
 }

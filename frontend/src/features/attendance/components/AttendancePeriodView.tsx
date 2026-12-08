@@ -1,0 +1,285 @@
+import { useEffect, useState } from 'react'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TablePagination from '@mui/material/TablePagination'
+import TableRow from '@mui/material/TableRow'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
+import type { AttendanceRangeDay, AttendanceRangeItem, AttendanceStatus } from '@/features/attendance/attendanceApi'
+import { formatSpans } from '@/features/attendance/attendanceFormat'
+import { useAttendanceRange } from '@/features/attendance/useAttendance'
+import { dayjs } from '@/utils/dayjs'
+import type { Dayjs } from 'dayjs'
+
+type MarkTone = AttendanceStatus | 'unmarked'
+
+const tone: Record<MarkTone, string> = {
+  present: 'bg-emerald-100 text-emerald-800 ring-1 ring-emerald-200',
+  half_day: 'bg-amber-100 text-amber-900 ring-1 ring-amber-200',
+  absent: 'bg-rose-100 text-rose-800 ring-1 ring-rose-200',
+  leave: 'bg-sky-100 text-sky-800 ring-1 ring-sky-200',
+  unmarked: 'border border-dashed border-slate-300 bg-white text-transparent',
+}
+
+const letter: Record<MarkTone, string> = {
+  present: 'P',
+  half_day: 'H',
+  absent: 'A',
+  leave: 'L',
+  unmarked: '·',
+}
+
+const legend: { tone: MarkTone; label: string }[] = [
+  { tone: 'present', label: 'Present' },
+  { tone: 'half_day', label: 'Half day' },
+  { tone: 'absent', label: 'Absent' },
+  { tone: 'leave', label: 'Leave' },
+  { tone: 'unmarked', label: 'Not marked' },
+]
+
+function startOfWeek(date: Dayjs): Dayjs {
+  const day = date.day()
+  return date.subtract(day === 0 ? 6 : day - 1, 'day').startOf('day')
+}
+
+function periodLabel(mode: 'week' | 'month', cursor: Dayjs): string {
+  if (mode === 'month') return cursor.format('MMMM YYYY')
+  const start = startOfWeek(cursor)
+  const end = start.add(6, 'day')
+  if (start.month() === end.month()) return `${start.format('D')}–${end.format('D MMM YYYY')}`
+  return `${start.format('D MMM')}–${end.format('D MMM YYYY')}`
+}
+
+function periodDays(mode: 'week' | 'month', cursor: Dayjs): Dayjs[] {
+  if (mode === 'week') {
+    const start = startOfWeek(cursor)
+    return Array.from({ length: 7 }, (_, index) => start.add(index, 'day'))
+  }
+  const start = cursor.startOf('month')
+  return Array.from({ length: start.daysInMonth() }, (_, index) => start.add(index, 'day'))
+}
+
+export type AttendancePeriodViewProps = {
+  mode: 'week' | 'month'
+  onOpenDay: (date: string) => void
+}
+
+export function AttendancePeriodView({ mode, onOpenDay }: AttendancePeriodViewProps) {
+  const [cursor, setCursor] = useState(() => dayjs().startOf('day'))
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const days = periodDays(mode, cursor)
+  const start = days[0]?.format('YYYY-MM-DD') ?? ''
+  const end = days[days.length - 1]?.format('YYYY-MM-DD') ?? ''
+  const rangeQuery = useAttendanceRange(start, end, start !== '' && end !== '')
+  const rangeReady = rangeQuery.data !== undefined && rangeQuery.data.start === start && rangeQuery.data.end === end
+  const people = (rangeQuery.data?.items ?? []).filter((item) =>
+    item.employee_name.toLowerCase().includes(search.trim().toLowerCase()),
+  )
+  const pageCount = Math.max(1, Math.ceil(people.length / pageSize))
+  const safePage = Math.min(page, pageCount)
+  const rows = people.slice((safePage - 1) * pageSize, safePage * pageSize)
+
+  useEffect(() => {
+    setPage(1)
+  }, [mode, start, search])
+
+  function move(direction: -1 | 1) {
+    setCursor((current) => current.add(direction, mode))
+    setPage(1)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Typography color="text.secondary">{periodLabel(mode, cursor)}</Typography>
+        <div className="flex gap-2">
+          <Button variant="outlined" className="flex-1 sm:flex-none" onClick={() => move(-1)}>
+            Previous
+          </Button>
+          <Button variant="outlined" className="flex-1 sm:flex-none" onClick={() => move(1)}>
+            Next
+          </Button>
+        </div>
+      </div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <TextField
+          label="Search"
+          size="small"
+          value={search}
+          placeholder="Employee name"
+          onChange={(event) => setSearch(event.target.value)}
+          className="w-full md:max-w-xs"
+        />
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          {legend.map((item) => (
+            <span key={item.tone} className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+              <span className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold ${tone[item.tone]}`}>
+                {item.tone === 'unmarked' ? '' : letter[item.tone]}
+              </span>
+              {item.label}
+            </span>
+          ))}
+        </div>
+      </div>
+      {rangeQuery.isError ? <Alert severity="error">{rangeQuery.error.message}</Alert> : null}
+      {!rangeReady && rangeQuery.isPending ? (
+        <div className="flex justify-center p-8">
+          <CircularProgress />
+        </div>
+      ) : null}
+      {rangeReady && people.length === 0 ? (
+        <Typography color="text.secondary">{search.trim() ? 'No matching employees' : 'No employees yet'}</Typography>
+      ) : null}
+      {rangeReady && people.length > 0 ? (
+        <RosterTable
+          mode={mode}
+          days={days}
+          rows={rows}
+          total={people.length}
+          page={safePage}
+          pageSize={pageSize}
+          onOpenDay={onOpenDay}
+          onPageChange={(nextPage) => setPage(nextPage)}
+          onPageSizeChange={(nextSize) => {
+            setPageSize(nextSize)
+            setPage(1)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function RosterTable({
+  mode,
+  days,
+  rows,
+  total,
+  page,
+  pageSize,
+  onOpenDay,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  mode: 'week' | 'month'
+  days: Dayjs[]
+  rows: AttendanceRangeItem[]
+  total: number
+  page: number
+  pageSize: number
+  onOpenDay: (date: string) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  const today = dayjs().format('YYYY-MM-DD')
+  const tableMinWidth = mode === 'month' ? 'min-w-[1524px]' : 'min-w-[468px]'
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <Table size="small" className={`w-full table-fixed ${tableMinWidth}`}>
+        <TableHead>
+          <TableRow>
+            <TableCell className="sticky left-0 z-10 w-40 min-w-40 border-r border-slate-200 bg-white">
+              Employee
+            </TableCell>
+            {days.map((day) => {
+              const key = day.format('YYYY-MM-DD')
+              const weekend = day.day() === 0 || day.day() === 6
+              const isToday = key === today
+              return (
+                <TableCell
+                  key={key}
+                  align="center"
+                  className={`w-11 min-w-11 !px-0 !py-2 ${weekend ? 'bg-slate-50' : 'bg-white'}`}
+                >
+                  <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                    {day.format('dd')}
+                  </span>
+                  <span className={`text-sm font-semibold ${isToday ? 'text-blue-600' : 'text-slate-800'}`}>
+                    {day.format('D')}
+                  </span>
+                </TableCell>
+              )
+            })}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {rows.map((person) => {
+            const byDate = new Map(person.days.map((day) => [day.work_date, day]))
+            return (
+              <TableRow key={person.employee_id} hover>
+                <TableCell className="sticky left-0 z-10 truncate border-r border-slate-200 bg-white font-medium">
+                  {person.employee_name}
+                </TableCell>
+                {days.map((day) => {
+                  const key = day.format('YYYY-MM-DD')
+                  return (
+                    <DayCell
+                      key={key}
+                      name={person.employee_name}
+                      day={day}
+                      mark={byDate.get(key)}
+                      isToday={key === today}
+                      onOpenDay={onOpenDay}
+                    />
+                  )
+                })}
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+      <TablePagination
+        component="div"
+        count={total}
+        page={page - 1}
+        rowsPerPage={pageSize}
+        onPageChange={(_, nextPage) => onPageChange(nextPage + 1)}
+        onRowsPerPageChange={(event) => onPageSizeChange(Number(event.target.value))}
+        rowsPerPageOptions={[10, 20, 50]}
+      />
+    </div>
+  )
+}
+
+function DayCell({
+  name,
+  day,
+  mark,
+  isToday,
+  onOpenDay,
+}: {
+  name: string
+  day: Dayjs
+  mark: AttendanceRangeDay | undefined
+  isToday: boolean
+  onOpenDay: (date: string) => void
+}) {
+  const status: MarkTone = mark?.status ?? 'unmarked'
+  const key = day.format('YYYY-MM-DD')
+  const weekend = day.day() === 0 || day.day() === 6
+  const times = mark ? formatSpans(mark.spans) : ''
+  const statusLabel = legend.find((item) => item.tone === status)?.label ?? 'Not marked'
+  const label = `${name}, ${day.format('D MMM YYYY')}, ${statusLabel}${times && times !== '—' ? `, ${times}` : ''}`
+
+  return (
+    <TableCell align="center" className={`w-11 min-w-11 !px-0 !py-1.5 ${weekend ? 'bg-slate-50' : 'bg-white'}`}>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        onClick={() => onOpenDay(key)}
+        className={`mx-auto flex h-8 w-8 items-center justify-center rounded-md text-xs font-semibold hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-500 ${tone[status]} ${isToday ? 'ring-2 ring-blue-500 ring-offset-1' : ''}`}
+      >
+        {status === 'unmarked' ? '' : letter[status]}
+      </button>
+    </TableCell>
+  )
+}

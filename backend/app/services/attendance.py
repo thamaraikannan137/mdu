@@ -143,9 +143,13 @@ async def list_attendance(
     q: str | None,
     sort: AttendanceSort,
     order: SortOrder,
+    employee_id: UUID | None = None,
 ) -> tuple[list[Attendance], int]:
     statement = _records()
     count = select(func.count()).select_from(Attendance).join(Employee, Attendance.employee_id == Employee.id)
+    if employee_id is not None:
+        statement = statement.where(Attendance.employee_id == employee_id)
+        count = count.where(Attendance.employee_id == employee_id)
     term = q.strip() if q else ""
     if term:
         pattern = contains_pattern(term)
@@ -168,17 +172,18 @@ async def list_attendance(
     return list(rows), int(total or 0)
 
 
-async def attendance_roster(session: AsyncSession, work_date: date) -> tuple[list[Employee], dict[UUID, Attendance]]:
-    employees = list((await session.scalars(select(Employee).order_by(Employee.name.asc(), Employee.id.asc()))).all())
-    marks = list(
-        (
-            await session.scalars(
-                select(Attendance)
-                .where(Attendance.work_date == work_date)
-                .options(selectinload(Attendance.punches))
-            )
-        ).all()
-    )
+async def attendance_roster(
+    session: AsyncSession,
+    work_date: date,
+    employee_id: UUID | None = None,
+) -> tuple[list[Employee], dict[UUID, Attendance]]:
+    employees_query = select(Employee).order_by(Employee.name.asc(), Employee.id.asc())
+    marks_query = select(Attendance).where(Attendance.work_date == work_date).options(selectinload(Attendance.punches))
+    if employee_id is not None:
+        employees_query = employees_query.where(Employee.id == employee_id)
+        marks_query = marks_query.where(Attendance.employee_id == employee_id)
+    employees = list((await session.scalars(employees_query)).all())
+    marks = list((await session.scalars(marks_query)).all())
     return employees, {mark.employee_id: mark for mark in marks}
 
 
@@ -186,19 +191,21 @@ async def attendance_range(
     session: AsyncSession,
     start: date,
     end: date,
+    employee_id: UUID | None = None,
 ) -> tuple[list[Employee], list[Attendance]]:
     if end < start or (end - start).days > 41:
         raise AttendanceRangeInvalid
-    employees = list((await session.scalars(select(Employee).order_by(Employee.name.asc(), Employee.id.asc()))).all())
-    marks = list(
-        (
-            await session.scalars(
-                select(Attendance)
-                .where(Attendance.work_date >= start, Attendance.work_date <= end)
-                .options(selectinload(Attendance.punches))
-            )
-        ).all()
+    employees_query = select(Employee).order_by(Employee.name.asc(), Employee.id.asc())
+    marks_query = (
+        select(Attendance)
+        .where(Attendance.work_date >= start, Attendance.work_date <= end)
+        .options(selectinload(Attendance.punches))
     )
+    if employee_id is not None:
+        employees_query = employees_query.where(Employee.id == employee_id)
+        marks_query = marks_query.where(Attendance.employee_id == employee_id)
+    employees = list((await session.scalars(employees_query)).all())
+    marks = list((await session.scalars(marks_query)).all())
     return employees, marks
 
 

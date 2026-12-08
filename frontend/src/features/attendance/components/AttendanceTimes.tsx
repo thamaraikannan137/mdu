@@ -1,105 +1,63 @@
-import { DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Button, TimePicker } from 'antd'
-import dayjs from 'dayjs'
-import type { AttendanceSpan } from '@/features/attendance/attendanceApi'
+import Button from '@mui/material/Button'
+import IconButton from '@mui/material/IconButton'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
+import { TimePicker } from '@mui/x-date-pickers/TimePicker'
+import type { DraftSpan } from '@/features/attendance/attendanceFormat'
+import { dayjs } from '@/utils/dayjs'
 
-export type SpanDraft = {
-  key: string
-  inTime: string | null
-  outTime: string | null
+function parseTime(value: string) {
+  if (!value) return null
+  const parsed = dayjs(value, 'HH:mm', true)
+  return parsed.isValid() ? parsed : null
 }
 
-type AttendanceTimesProps = {
-  spans: SpanDraft[]
-  onChange: (spans: SpanDraft[]) => void
-}
-
-function clock(value: string | null): dayjs.Dayjs | null {
-  return value ? dayjs(value, 'HH:mm') : null
-}
-
-export function spanDraftsFrom(spans: AttendanceSpan[]): SpanDraft[] {
-  return spans.map((span) => ({
-    key: crypto.randomUUID(),
-    inTime: span.in_time.slice(0, 5),
-    outTime: span.out_time ? span.out_time.slice(0, 5) : null,
-  }))
-}
-
-export function spanDraftsError(spans: SpanDraft[]): string | null {
-  const filled = spans.filter((span) => span.inTime || span.outTime)
-  for (const span of filled) {
-    if (!span.inTime) return 'Enter an in time for every out time'
-    if (span.outTime && span.outTime <= span.inTime) return 'Out time must be after in time'
-  }
-  const ordered = [...filled].sort((left, right) => (left.inTime ?? '').localeCompare(right.inTime ?? ''))
-  const seen = new Set<string>()
-  let previousEnd: string | null = null
-  for (const span of ordered) {
-    if (!span.inTime) continue
-    if (seen.has(span.inTime)) return 'Each in time can be used once'
-    seen.add(span.inTime)
-    if (previousEnd && span.inTime < previousEnd) return 'In and out times overlap'
-    previousEnd = span.outTime ?? span.inTime
-  }
-  return null
-}
-
-export function toApiSpans(spans: SpanDraft[]): AttendanceSpan[] {
-  return spans
-    .filter((span): span is SpanDraft & { inTime: string } => Boolean(span.inTime))
-    .sort((left, right) => left.inTime.localeCompare(right.inTime))
-    .map((span) => ({
-      in_time: `${span.inTime}:00`,
-      out_time: span.outTime ? `${span.outTime}:00` : null,
-    }))
+export type AttendanceTimesProps = {
+  spans: DraftSpan[]
+  onChange: (spans: DraftSpan[]) => void
 }
 
 export function AttendanceTimes({ spans, onChange }: AttendanceTimesProps) {
-  function changeSpan(key: string, patch: Partial<SpanDraft>) {
-    onChange(spans.map((span) => (span.key === key ? { ...span, ...patch } : span)))
+  function update(index: number, field: keyof DraftSpan, value: string) {
+    onChange(spans.map((span, spanIndex) => (spanIndex === index ? { ...span, [field]: value } : span)))
   }
 
   return (
-    <div className="flex max-w-md flex-col gap-2">
-      {spans.map((span) => (
-        <div key={span.key} className="flex items-center gap-2">
+    <div className="flex flex-col gap-2">
+      {spans.map((span, index) => (
+        <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <TimePicker
-            className="min-w-0 flex-1"
+            label="In"
+            ampm={false}
             format="HH:mm"
-            needConfirm={false}
-            minuteStep={1}
-            value={clock(span.inTime)}
-            placeholder="In"
-            onChange={(value) => changeSpan(span.key, { inTime: value ? value.format('HH:mm') : null })}
+            value={parseTime(span.in_time)}
+            onChange={(value) => update(index, 'in_time', value ? value.format('HH:mm') : '')}
+            slotProps={{ textField: { size: 'small', fullWidth: true } }}
+            className="w-full sm:w-36"
           />
-          <span className="text-neutral-400">–</span>
+          <span className="hidden text-slate-400 sm:inline">–</span>
           <TimePicker
-            className="min-w-0 flex-1"
+            label="Out"
+            ampm={false}
             format="HH:mm"
-            needConfirm={false}
-            minuteStep={1}
-            value={clock(span.outTime)}
-            placeholder="Out"
-            onChange={(value) => changeSpan(span.key, { outTime: value ? value.format('HH:mm') : null })}
+            value={parseTime(span.out_time)}
+            onChange={(value) => update(index, 'out_time', value ? value.format('HH:mm') : '')}
+            slotProps={{ textField: { size: 'small', fullWidth: true } }}
+            className="w-full sm:w-36"
           />
-          <Button
-            type="text"
-            danger
+          <IconButton
             aria-label="Remove time"
-            icon={<DeleteOutlined />}
-            onClick={() => onChange(spans.filter((item) => item.key !== span.key))}
-          />
+            className="self-end sm:self-center"
+            onClick={() => onChange(spans.filter((_, spanIndex) => spanIndex !== index))}
+          >
+            <DeleteOutlinedIcon />
+          </IconButton>
         </div>
       ))}
-      <Button
-        type="link"
-        className="w-fit !px-0"
-        icon={<PlusOutlined />}
-        onClick={() => onChange([...spans, { key: crypto.randomUUID(), inTime: null, outTime: null }])}
-      >
-        Add time
-      </Button>
+      <div>
+        <Button variant="text" onClick={() => onChange([...spans, { in_time: '', out_time: '' }])}>
+          Add time
+        </Button>
+      </div>
     </div>
   )
 }

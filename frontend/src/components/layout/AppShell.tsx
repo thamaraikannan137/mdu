@@ -1,88 +1,122 @@
-import { useState, type ReactNode } from 'react'
-import { CalendarOutlined, DashboardOutlined, MenuFoldOutlined, MenuUnfoldOutlined, ScheduleOutlined, TeamOutlined } from '@ant-design/icons'
-import { useQueryClient } from '@tanstack/react-query'
-import { Button, Drawer, Layout, Menu, Typography } from 'antd'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { authKeys } from '@/features/auth/authKeys'
+import { useEffect, useState } from 'react'
+import AppBar from '@mui/material/AppBar'
+import Button from '@mui/material/Button'
+import Drawer from '@mui/material/Drawer'
+import IconButton from '@mui/material/IconButton'
+import List from '@mui/material/List'
+import ListItemButton from '@mui/material/ListItemButton'
+import ListItemIcon from '@mui/material/ListItemIcon'
+import ListItemText from '@mui/material/ListItemText'
+import Toolbar from '@mui/material/Toolbar'
+import Typography from '@mui/material/Typography'
+import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined'
+import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
+import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
+import MenuIcon from '@mui/icons-material/Menu'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { queryClient } from '@/app/queryClient'
+import { useSession } from '@/features/auth/useSession'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { setAccessToken } from '@/services/token'
 
-type AppShellProps = {
-  children: ReactNode
+const items = [
+  { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon /> },
+  { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon /> },
+  { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon /> },
+]
+
+function isSelected(path: string, to: string): boolean {
+  if (to === '/attendance') return path.startsWith('/attendance')
+  if (to === '/employees') return path.startsWith('/employees')
+  return path === to
 }
 
-export function AppShell({ children }: AppShellProps) {
+function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
+  const { pathname } = useLocation()
+  const session = useSession()
+  const canViewEmployees = session.data?.permissions.includes('employees.read') ?? false
+  const nav = items.filter((item) => item.to !== '/employees' || canViewEmployees)
+
+  return (
+    <nav>
+      <div className="flex h-16 items-center px-4">
+        <Typography variant="h6">mdu</Typography>
+      </div>
+      <List>
+        {nav.map((item) => (
+          <ListItemButton key={item.to} selected={isSelected(pathname, item.to)} onClick={() => onNavigate(item.to)}>
+            <ListItemIcon>{item.icon}</ListItemIcon>
+            <ListItemText primary={item.label} />
+          </ListItemButton>
+        ))}
+      </List>
+    </nav>
+  )
+}
+
+export function AppShell() {
   const navigate = useNavigate()
-  const location = useLocation()
-  const queryClient = useQueryClient()
   const isMobile = useIsMobile()
-  const [menuOpen, setMenuOpen] = useState(false)
-  const [collapsed, setCollapsed] = useState(false)
-  const selectedKey = location.pathname.startsWith('/attendance/calendar')
-    ? '/attendance/calendar'
-    : location.pathname.startsWith('/attendance')
-      ? '/attendance'
-      : location.pathname.startsWith('/employees')
-        ? '/employees'
-        : '/dashboard'
+  const session = useSession()
+  const [open, setOpen] = useState(false)
+  const who = session.data?.employee_name ?? session.data?.user.email
+
+  useEffect(() => {
+    if (!session.isError) return
+    setAccessToken(null)
+    queryClient.clear()
+    navigate('/login')
+  }, [navigate, session.isError])
+
+  function go(to: string) {
+    navigate(to)
+    setOpen(false)
+  }
 
   function signOut() {
     setAccessToken(null)
-    queryClient.removeQueries({ queryKey: authKeys.all })
-    navigate('/login', { replace: true })
+    queryClient.clear()
+    navigate('/login')
   }
 
-  const menu = (
-    <Menu
-      mode="inline"
-      selectedKeys={[selectedKey]}
-      onClick={({ key }) => {
-        setMenuOpen(false)
-        navigate(key)
-      }}
-      inlineCollapsed={!isMobile && collapsed}
-      items={[
-        { key: '/dashboard', icon: <DashboardOutlined />, label: 'Dashboard' },
-        { key: '/employees', icon: <TeamOutlined />, label: 'Employees' },
-        { key: '/attendance', icon: <CalendarOutlined />, label: 'Attendance' },
-        { key: '/attendance/calendar', icon: <ScheduleOutlined />, label: 'Calendar' },
-      ]}
-    />
-  )
-
   return (
-    <Layout className="min-h-screen">
+    <div className="min-h-screen bg-slate-50">
       {isMobile ? (
-        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} placement="left" size={220} title="mdu">
-          {menu}
+        <Drawer open={open} onClose={() => setOpen(false)} slotProps={{ paper: { className: 'w-[220px]' } }}>
+          <SideNav onNavigate={go} />
         </Drawer>
       ) : (
-        <Layout.Sider theme="light" width={220} collapsedWidth={72} collapsed={collapsed}>
-          <div className={`flex items-center py-4 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
-            {collapsed ? null : (
-              <Typography.Title level={4} className="!mb-0">
-                mdu
-              </Typography.Title>
-            )}
-            <Button
-              type="text"
-              aria-label={collapsed ? 'Expand menu' : 'Collapse menu'}
-              icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
-              onClick={() => setCollapsed((value) => !value)}
-            />
-          </div>
-          {menu}
-        </Layout.Sider>
+        <Drawer variant="permanent" open slotProps={{ paper: { className: 'w-[220px] border-r border-slate-200' } }}>
+          <SideNav onNavigate={go} />
+        </Drawer>
       )}
-      <Layout>
-        <Layout.Header className="flex items-center gap-3 bg-white px-4 md:px-6">
-          {isMobile ? <Button onClick={() => setMenuOpen(true)}>Menu</Button> : null}
-          <Button className="ml-auto" onClick={signOut}>
-            Sign out
-          </Button>
-        </Layout.Header>
-        <Layout.Content className="p-4 md:p-6">{children}</Layout.Content>
-      </Layout>
-    </Layout>
+      <div className="md:pl-[220px]">
+        <AppBar position="sticky" color="inherit" elevation={0} className="border-b border-slate-200">
+          <Toolbar className="gap-2">
+            {isMobile ? (
+              <IconButton edge="start" aria-label="Open menu" onClick={() => setOpen(true)}>
+                <MenuIcon />
+              </IconButton>
+            ) : null}
+            <Typography variant="h6" className="flex-1 md:hidden">
+              mdu
+            </Typography>
+            <div className="hidden flex-1 md:block" />
+            {who ? (
+              <Typography variant="body2" color="text.secondary" className="hidden sm:block">
+                {who}
+                {session.data?.role ? ` · ${session.data.role}` : ''}
+              </Typography>
+            ) : null}
+            <Button color="inherit" onClick={signOut}>
+              Sign out
+            </Button>
+          </Toolbar>
+        </AppBar>
+        <main className="p-4 md:p-6">
+          <Outlet />
+        </main>
+      </div>
+    </div>
   )
 }

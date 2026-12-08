@@ -1,21 +1,36 @@
 import { api } from '@/services/api'
 
-export interface User {
+export type User = {
   id: string
   email: string
+  created_at: string
+  updated_at: string
+  created_by: string | null
+  updated_by: string | null
 }
 
-export interface Credentials {
+export type Credentials = {
   email: string
   password: string
 }
 
-export interface LoginResult {
+export type Session = {
+  user: User
+  employee_id: string | null
+  employee_name: string | null
+  role: string | null
+  permissions: string[]
+}
+
+export type LoginResult = Session & {
   access_token: string
   token_type: 'bearer'
-  user: User
 }
 
 export function login(credentials: Credentials): Promise<LoginResult> {
   return api.post<LoginResult>('/auth/login', credentials)
+}
+
+export function fetchSession(): Promise<Session> {
+  return api.get<Session>('/auth/me')
 }

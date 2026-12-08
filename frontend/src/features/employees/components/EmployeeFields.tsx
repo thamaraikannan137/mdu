@@ -1,53 +1,186 @@
-import { Form, Input } from 'antd'
-import type { InputProps } from 'antd'
+import { useState, type MouseEvent } from 'react'
+import FormControl from '@mui/material/FormControl'
+import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
+import InputLabel from '@mui/material/InputLabel'
+import MenuItem from '@mui/material/MenuItem'
+import Select from '@mui/material/Select'
+import TextField from '@mui/material/TextField'
+import Typography from '@mui/material/Typography'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
+import type { EmployeeInput } from '@/features/employees/employeeApi'
+import { useRoles } from '@/features/employees/useEmployees'
 
 const phonePattern = /^\+?[0-9][0-9\s()-]{6,18}$/
 const pincodePattern = /^\d{6}$/
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export function EmployeeFields() {
-  function field(extra?: InputProps) {
-    return <Input {...extra} />
+export function validateEmployee(values: EmployeeInput, requirePassword: boolean): string | null {
+  if (!values.name.trim()) return 'Enter a name'
+  if (!values.job_title.trim()) return 'Enter a job title'
+  if (!emailPattern.test(values.email)) return 'Enter an email'
+  if (!values.role_id) return 'Choose a role'
+  if (requirePassword && values.password.length < 8) return 'Password must be at least 8 characters'
+  if (!requirePassword && values.password.length > 0 && values.password.length < 8) {
+    return 'Password must be at least 8 characters'
+  }
+  if (!phonePattern.test(values.phone)) return 'Enter a valid phone number'
+  if (!values.address.trim()) return 'Enter an address'
+  if (!values.city.trim()) return 'Enter a city'
+  if (!values.state.trim()) return 'Enter a state'
+  if (!values.country.trim()) return 'Enter a country'
+  if (!pincodePattern.test(values.pincode)) return 'Enter a 6 digit pincode'
+  return null
+}
+
+export type EmployeeFieldsProps = {
+  values: EmployeeInput
+  onChange: (values: EmployeeInput) => void
+  disabled?: boolean
+  requirePassword?: boolean
+}
+
+export function EmployeeFields({ values, onChange, disabled = false, requirePassword = false }: EmployeeFieldsProps) {
+  const rolesQuery = useRoles()
+  const roles = rolesQuery.data ?? []
+  const selected = roles.find((role) => role.id === values.role_id)
+  const [showPassword, setShowPassword] = useState(false)
+
+  function setField(field: keyof EmployeeInput, value: string) {
+    onChange({ ...values, [field]: value })
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
-      <Form.Item className="!mb-4" label="Name" name="name" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item className="!mb-4" label="Job title" name="job_title" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item className="!mb-4" label="Email" name="email" rules={[{ required: true, type: 'email' }]}>
-        {field({ autoComplete: 'off' })}
-      </Form.Item>
-      <Form.Item
-        className="!mb-4"
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <TextField
+        label="Name"
+        required
+        fullWidth
+        value={values.name}
+        disabled={disabled}
+        onChange={(event) => setField('name', event.target.value)}
+      />
+      <TextField
+        label="Job title"
+        required
+        fullWidth
+        value={values.job_title}
+        disabled={disabled}
+        onChange={(event) => setField('job_title', event.target.value)}
+      />
+      <TextField
+        label="Email"
+        type="email"
+        required
+        fullWidth
+        value={values.email}
+        disabled={disabled}
+        onChange={(event) => setField('email', event.target.value)}
+      />
+      <TextField
         label="Phone"
-        name="phone"
-        rules={[{ required: true, pattern: phonePattern, message: 'Enter a valid phone number' }]}
-      >
-        {field({ inputMode: 'tel', autoComplete: 'tel' })}
-      </Form.Item>
-      <Form.Item className="!mb-4 md:col-span-2" label="Address" name="address" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item className="!mb-4" label="City" name="city" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item className="!mb-4" label="State" name="state" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item className="!mb-4" label="Country" name="country" rules={[{ required: true }]}>
-        {field()}
-      </Form.Item>
-      <Form.Item
-        className="!mb-4"
+        required
+        fullWidth
+        value={values.phone}
+        disabled={disabled}
+        onChange={(event) => setField('phone', event.target.value)}
+      />
+      <div className="md:col-span-2">
+        <TextField
+          label="Address"
+          required
+          fullWidth
+          value={values.address}
+          disabled={disabled}
+          onChange={(event) => setField('address', event.target.value)}
+        />
+      </div>
+      <TextField
+        label="City"
+        required
+        fullWidth
+        value={values.city}
+        disabled={disabled}
+        onChange={(event) => setField('city', event.target.value)}
+      />
+      <TextField
+        label="State"
+        required
+        fullWidth
+        value={values.state}
+        disabled={disabled}
+        onChange={(event) => setField('state', event.target.value)}
+      />
+      <TextField
+        label="Country"
+        required
+        fullWidth
+        value={values.country}
+        disabled={disabled}
+        onChange={(event) => setField('country', event.target.value)}
+      />
+      <TextField
         label="Pincode"
-        name="pincode"
-        rules={[{ required: true, pattern: pincodePattern, message: 'Enter a 6 digit pincode' }]}
-      >
-        {field({ inputMode: 'numeric', maxLength: 6 })}
-      </Form.Item>
+        required
+        fullWidth
+        value={values.pincode}
+        disabled={disabled}
+        onChange={(event) => setField('pincode', event.target.value)}
+      />
+      <FormControl fullWidth required disabled={disabled || rolesQuery.isPending}>
+        <InputLabel id="employee-role">Role</InputLabel>
+        <Select
+          labelId="employee-role"
+          label="Role"
+          value={values.role_id}
+          onChange={(event) => setField('role_id', event.target.value)}
+        >
+          {roles.map((role) => (
+            <MenuItem key={role.id} value={role.id}>
+              {role.name}
+            </MenuItem>
+          ))}
+        </Select>
+      </FormControl>
+      <TextField
+        label="Password"
+        type={showPassword ? 'text' : 'password'}
+        required={requirePassword}
+        fullWidth
+        value={values.password}
+        disabled={disabled}
+        autoComplete="new-password"
+        helperText={
+          requirePassword
+            ? 'At least 8 characters. This is how they sign in.'
+            : 'Leave blank to keep the current password.'
+        }
+        onChange={(event) => setField('password', event.target.value)}
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  type="button"
+                  edge="end"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  disabled={disabled}
+                  onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
+                  onClick={() => setShowPassword((current) => !current)}
+                >
+                  {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      {selected ? (
+        <Typography variant="body2" color="text.secondary" className="md:col-span-2">
+          {selected.description}
+        </Typography>
+      ) : null}
     </div>
   )
 }

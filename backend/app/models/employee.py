@@ -1,9 +1,13 @@
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from sqlalchemy import String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import ForeignKey, String, Uuid
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+
+if TYPE_CHECKING:
+    from app.models.role import Role
 
 
 class Employee(Base):
@@ -19,3 +23,10 @@ class Employee(Base):
     state: Mapped[str] = mapped_column(String(255))
     country: Mapped[str] = mapped_column(String(255))
     pincode: Mapped[str] = mapped_column(String(6))
+    user_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), unique=True)
+    role_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("roles.id"))
+    role: Mapped["Role"] = relationship()
+
+    @property
+    def can_sign_in(self) -> bool:
+        return self.user_id is not None

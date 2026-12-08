@@ -1,113 +1,106 @@
-import { useEffect, useState } from 'react'
-import { Alert, Button, Card, Descriptions, Form, Spin, Typography } from 'antd'
+import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { AppShell } from '@/components/layout/AppShell'
-import { EmployeeFields } from '@/features/employees/components/EmployeeFields'
-import type { Employee, EmployeeInput } from '@/features/employees/employeeApi'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
+import Typography from '@mui/material/Typography'
+import { EmployeeForm } from '@/features/employees/components/EmployeeForm'
+import { toEmployeeInput, type Employee, type EmployeeInput } from '@/features/employees/employeeApi'
+import { useCan } from '@/features/auth/useSession'
 import { useEmployee, useUpdateEmployee } from '@/features/employees/useEmployees'
 
-function toInput(employee: Employee): EmployeeInput {
-  return {
-    name: employee.name,
-    email: employee.email,
-    job_title: employee.job_title,
-    phone: employee.phone,
-    address: employee.address,
-    city: employee.city,
-    state: employee.state,
-    country: employee.country,
-    pincode: employee.pincode,
-  }
+function DetailItem({ label, value, className }: { label: string; value: string; className?: string }) {
+  return (
+    <div className={className}>
+      <Typography variant="body2" color="text.secondary">
+        {label}
+      </Typography>
+      <Typography>{value}</Typography>
+    </div>
+  )
+}
+
+function EmployeeProfile({ employee }: { employee: Employee }) {
+  return (
+    <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <DetailItem label="Email" value={employee.email} />
+      <DetailItem label="Role" value={employee.role.name} />
+      <DetailItem label="Phone" value={employee.phone} />
+      <DetailItem label="Sign in" value={employee.can_sign_in ? 'Yes' : 'No password yet'} />
+      <DetailItem label="Address" value={employee.address} className="md:col-span-2" />
+      <DetailItem label="City" value={employee.city} />
+      <DetailItem label="State" value={employee.state} />
+      <DetailItem label="Country" value={employee.country} />
+      <DetailItem label="Pincode" value={employee.pincode} />
+    </dl>
+  )
 }
 
 export function EmployeePage() {
   const { employeeId = '' } = useParams()
-  const employee = useEmployee(employeeId)
+  const employeeQuery = useEmployee(employeeId)
   const updateEmployee = useUpdateEmployee(employeeId)
-  const [form] = Form.useForm<EmployeeInput>()
+  const canEdit = useCan('employees.write')
   const [editing, setEditing] = useState(false)
+  const [loadedId, setLoadedId] = useState('')
+  const [values, setValues] = useState<EmployeeInput | null>(null)
+  const employee = employeeQuery.data
 
-  useEffect(() => {
-    if (!employee.data) return
-    form.setFieldsValue(toInput(employee.data))
-  }, [employee.data, form])
-
-  function startEdit() {
-    if (employee.data) form.setFieldsValue(toInput(employee.data))
-    updateEmployee.reset()
-    setEditing(true)
-  }
-
-  function cancelEdit() {
-    if (employee.data) form.setFieldsValue(toInput(employee.data))
+  if (employee && employee.id !== loadedId) {
+    setLoadedId(employee.id)
+    setValues(toEmployeeInput(employee))
     setEditing(false)
   }
 
-  function handleFinish(values: EmployeeInput) {
-    if (!editing) return
-    updateEmployee.mutate(values, {
-      onSuccess() {
-        setEditing(false)
-      },
-    })
-  }
-
   return (
-    <AppShell>
-      {employee.isPending ? <Spin /> : null}
-      {employee.isError ? <Alert type="error" title={employee.error.message} showIcon /> : null}
-      {employee.isSuccess ? (
-        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <Typography.Title level={3} className="!mb-0">
-              {employee.data.name}
-            </Typography.Title>
-            {editing ? null : <Typography.Text type="secondary">{employee.data.job_title}</Typography.Text>}
-          </div>
-          {editing ? null : (
-            <Button type="primary" className="w-full sm:w-auto" onClick={startEdit}>
-              Edit
-            </Button>
-          )}
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      {employeeQuery.isPending ? (
+        <div className="flex justify-center p-8">
+          <CircularProgress />
         </div>
       ) : null}
-      {employee.isSuccess && !editing ? (
-        <Card className="w-full">
-          <Descriptions column={{ xs: 1, sm: 1, md: 2 }} styles={{ label: { width: 120 } }}>
-            <Descriptions.Item label="Email">{employee.data.email}</Descriptions.Item>
-            <Descriptions.Item label="Phone">{employee.data.phone}</Descriptions.Item>
-            <Descriptions.Item label="Address" span={{ xs: 1, sm: 1, md: 2 }}>
-              {employee.data.address}
-            </Descriptions.Item>
-            <Descriptions.Item label="City">{employee.data.city}</Descriptions.Item>
-            <Descriptions.Item label="State">{employee.data.state}</Descriptions.Item>
-            <Descriptions.Item label="Country">{employee.data.country}</Descriptions.Item>
-            <Descriptions.Item label="Pincode">{employee.data.pincode}</Descriptions.Item>
-          </Descriptions>
-        </Card>
-      ) : null}
-      <Card className={employee.isSuccess && editing ? 'w-full' : 'hidden'}>
-        <Form<EmployeeInput>
-          form={form}
-          layout="vertical"
-          className="w-full"
-          onFinish={handleFinish}
-          disabled={updateEmployee.isPending}
-        >
-          {updateEmployee.isError ? (
-            <Alert type="error" title={updateEmployee.error.message} showIcon />
-          ) : null}
-          <EmployeeFields />
-          <div className="flex flex-col gap-3 sm:flex-row">
-            <Button type="primary" htmlType="submit" loading={updateEmployee.isPending} className="w-full sm:w-auto">
-              Save
-            </Button>
-            <Button className="w-full sm:w-auto" onClick={cancelEdit} disabled={updateEmployee.isPending}>
-              Cancel
-            </Button>
+      {employeeQuery.isError ? <Alert severity="error">{employeeQuery.error.message}</Alert> : null}
+      {employee && values ? (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <Typography variant="h5">{employee.name}</Typography>
+              <Typography color="text.secondary">{employee.job_title}</Typography>
+            </div>
+            {editing || !canEdit ? null : (
+              <Button variant="outlined" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
+                Edit
+              </Button>
+            )}
           </div>
-        </Form>
-      </Card>
-    </AppShell>
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            {editing ? (
+              <EmployeeForm
+                values={values}
+                onChange={setValues}
+                pending={updateEmployee.isPending}
+                errorMessage={updateEmployee.isError ? updateEmployee.error.message : undefined}
+                submitLabel="Save"
+                onCancel={() => {
+                  setValues(toEmployeeInput(employee))
+                  setEditing(false)
+                  updateEmployee.reset()
+                }}
+                onSubmit={(input) => {
+                  updateEmployee.mutate(input, {
+                    onSuccess(updated) {
+                      setValues(toEmployeeInput(updated))
+                      setEditing(false)
+                    },
+                  })
+                }}
+              />
+            ) : (
+              <EmployeeProfile employee={employee} />
+            )}
+          </div>
+        </>
+      ) : null}
+    </div>
   )
 }

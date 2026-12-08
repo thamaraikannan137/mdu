@@ -25,7 +25,14 @@ class UserRead(BaseModel):
     updated_by: UUID | None
 
 
-class Token(BaseModel):
+class SessionRead(BaseModel):
+    user: UserRead
+    employee_id: UUID | None
+    employee_name: str | None
+    role: str | None
+    permissions: list[str]
+
+
+class Token(SessionRead):
     access_token: str
     token_type: Literal["bearer"] = "bearer"
-    user: UserRead

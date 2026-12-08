@@ -126,10 +126,10 @@ export default defineConfig({
 
 ## Placement
 
-- `components/ui/` — composites shared by two features. Ant Design supplies the controls. No Redux, no React Query, no HTTP.
-- `components/layout/` — shell shared by pages, built with antd `Layout` and Tailwind.
+- `components/ui/` — composites shared by two features. Material UI supplies the controls. No Redux, no React Query, no HTTP.
+- `components/layout/` — shell shared by pages, built with MUI `Drawer` and `AppBar` plus Tailwind.
 - `features/<name>/` — API functions, query keys, query hooks, feature components, and pages. A slice only for shared client state.
-- `app/` — the `QueryClient`, the antd `theme`, the single store, `RootState`, `AppDispatch`, and the typed Redux hooks.
-- `index.css` — Tailwind theme and utilities. No preflight.
+- `app/` — the `QueryClient`, the Material UI `theme`, the single store, `RootState`, `AppDispatch`, and the typed Redux hooks.
+- `index.css` — Tailwind theme and utilities. No preflight. `CssBaseline` is the reset.
 - `routes/` — the route table only.
 - `services/` — the HTTP client used by feature API functions.

@@ -1,51 +1,65 @@
-import { Button, Typography } from 'antd'
 import { useNavigate } from 'react-router-dom'
-import { AppShell } from '@/components/layout/AppShell'
-import { DataTable } from '@/components/ui/DataTable/DataTable'
+import Alert from '@mui/material/Alert'
+import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
+import Typography from '@mui/material/Typography'
+import { DataTable, type DataColumn } from '@/components/ui/DataTable/DataTable'
 import type { Employee } from '@/features/employees/employeeApi'
+import { useCan } from '@/features/auth/useSession'
 import { useEmployees } from '@/features/employees/useEmployees'
 import { useTableQuery } from '@/hooks/useTableQuery'
 import { toListParams } from '@/utils/listQuery'
 
+const columns: DataColumn<Employee>[] = [
+  { key: 'name', title: 'Name', sortable: true, render: (row) => row.name },
+  { key: 'email', title: 'Email', sortable: true, render: (row) => row.email },
+  { key: 'phone', title: 'Phone', sortable: true, render: (row) => row.phone },
+  { key: 'city', title: 'City', sortable: true, render: (row) => row.city },
+  { key: 'job_title', title: 'Job title', sortable: true, render: (row) => row.job_title },
+  { key: 'role', title: 'Role', render: (row) => row.role.name },
+]
+
 export function EmployeesPage() {
   const navigate = useNavigate()
   const table = useTableQuery('name')
-  const employees = useEmployees(toListParams(table.query, 'name'))
+  const params = toListParams(table.query)
+  const employeesQuery = useEmployees(params)
+  const canAdd = useCan('employees.write')
 
   return (
-    <AppShell>
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Typography.Title level={3} className="!mb-0">
-          Employees
-        </Typography.Title>
-        <Button type="primary" className="w-full sm:w-auto" onClick={() => navigate('/employees/new')}>
-          Add employee
-        </Button>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <Typography variant="h5">Employees</Typography>
+        {canAdd ? (
+          <Button variant="contained" className="w-full sm:w-auto" onClick={() => navigate('/employees/new')}>
+            Add employee
+          </Button>
+        ) : null}
       </div>
-      <DataTable<Employee>
-        columns={[
-          { title: 'Name', dataIndex: 'name', sorter: true },
-          { title: 'Email', dataIndex: 'email', sorter: true },
-          { title: 'Phone', dataIndex: 'phone', sorter: true },
-          { title: 'City', dataIndex: 'city', sorter: true },
-          { title: 'Job title', dataIndex: 'job_title', sorter: true },
-        ]}
-        rows={employees.data?.items ?? []}
-        rowKey="id"
-        isPending={employees.isFetching}
-        errorMessage={employees.isError ? employees.error.message : undefined}
-        emptyText="No employees yet"
-        total={employees.data?.total ?? 0}
-        page={table.query.page}
-        pageSize={table.query.pageSize}
-        search={table.search}
-        sortField={table.query.sortField}
-        sortOrder={table.query.sortOrder}
-        searchPlaceholder="Search employees"
-        onSearch={table.onSearch}
-        onChange={table.onChange}
-        onRowClick={(employee) => navigate(`/employees/${employee.id}`)}
-      />
-    </AppShell>
+      {employeesQuery.isPending ? (
+        <div className="flex justify-center p-8">
+          <CircularProgress />
+        </div>
+      ) : null}
+      {employeesQuery.isError ? <Alert severity="error">{employeesQuery.error.message}</Alert> : null}
+      {employeesQuery.isSuccess ? (
+        <DataTable
+          columns={columns}
+          rows={employeesQuery.data.items}
+          rowKey={(row) => row.id}
+          total={employeesQuery.data.total}
+          page={table.query.page}
+          pageSize={table.query.pageSize}
+          search={table.search}
+          sortField={table.query.sortField}
+          sortOrder={table.query.sortOrder}
+          searchPlaceholder="Name, email, phone, city"
+          emptyText={table.query.search ? 'No matching employees' : 'No employees yet'}
+          onSearch={table.onSearch}
+          onChange={table.onChange}
+          onRowClick={(row) => navigate(`/employees/${row.id}`)}
+        />
+      ) : null}
+    </div>
   )
 }

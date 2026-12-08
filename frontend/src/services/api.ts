@@ -10,6 +10,12 @@ export class ApiError extends Error {
   }
 }
 
+function apiBase(): string {
+  const base = import.meta.env.VITE_API_URL
+  if (!base) throw new Error('VITE_API_URL is not set')
+  return base
+}
+
 async function errorMessage(response: Response): Promise<string> {
   try {
     const body: unknown = await response.json()
@@ -31,7 +37,7 @@ async function errorMessage(response: Response): Promise<string> {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAccessToken()
-  const response = await fetch(`${import.meta.env.VITE_API_URL}${path}`, {
+  const response = await fetch(`${apiBase()}${path}`, {
     ...init,
     headers: {
       'Content-Type': 'application/json',

@@ -1,67 +1,35 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ListParams } from '@/utils/listQuery'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  getAttendance,
-  getAttendanceDay,
-  getAttendanceRange,
-  listAttendance,
+  fetchAttendanceDay,
+  fetchAttendanceRange,
   saveAttendanceDay,
-  updateAttendance,
-  type AttendanceInput,
-  type AttendanceMark,
-} from './attendanceApi'
-import { attendanceKeys } from './attendanceKeys'
-
-export function useAttendanceList(params: ListParams) {
-  return useQuery({
-    queryKey: attendanceKeys.list(params),
-    queryFn: () => listAttendance(params),
-  })
-}
+  type AttendanceDaySave,
+} from '@/features/attendance/attendanceApi'
+import { attendanceKeys } from '@/features/attendance/attendanceKeys'
 
 export function useAttendanceDay(workDate: string) {
   return useQuery({
     queryKey: attendanceKeys.day(workDate),
-    queryFn: () => getAttendanceDay(workDate),
+    queryFn: () => fetchAttendanceDay(workDate),
   })
 }
 
-export function useAttendanceRange(start: string, end: string) {
+export function useAttendanceRange(start: string, end: string, enabled: boolean) {
   return useQuery({
     queryKey: attendanceKeys.range(start, end),
-    queryFn: () => getAttendanceRange(start, end),
+    queryFn: () => fetchAttendanceRange(start, end),
+    enabled,
+    placeholderData: keepPreviousData,
   })
 }
 
-export function useSaveAttendanceDay(workDate: string) {
+export function useSaveAttendanceDay() {
   const queryClient = useQueryClient()
-
   return useMutation({
-    mutationFn: (marks: AttendanceMark[]) => saveAttendanceDay(workDate, marks),
+    mutationFn: (body: AttendanceDaySave) => saveAttendanceDay(body),
     onSuccess(roster) {
-      queryClient.setQueryData(attendanceKeys.day(workDate), roster)
-      queryClient.invalidateQueries({ queryKey: attendanceKeys.lists() })
-      queryClient.invalidateQueries({ queryKey: attendanceKeys.ranges() })
-    },
-  })
-}
-
-export function useAttendance(id: string) {
-  return useQuery({
-    queryKey: attendanceKeys.detail(id),
-    queryFn: () => getAttendance(id),
-    enabled: id.length > 0,
-  })
-}
-
-export function useUpdateAttendance(id: string) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (input: AttendanceInput) => updateAttendance(id, input),
-    onSuccess(attendance) {
-      queryClient.setQueryData(attendanceKeys.detail(id), attendance)
-      queryClient.invalidateQueries({ queryKey: attendanceKeys.lists() })
+      queryClient.setQueryData(attendanceKeys.day(roster.work_date), roster)
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
     },
   })
 }

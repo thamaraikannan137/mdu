@@ -1,4 +1,2 @@
-@layer theme, base, antd, components, utilities;
-
 @import 'tailwindcss/theme.css' layer(theme);
 @import 'tailwindcss/utilities.css' layer(utilities);
