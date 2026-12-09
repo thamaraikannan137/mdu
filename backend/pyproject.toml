@@ -3,12 +3,14 @@ name = "mdu-backend"
 version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
+  "aioodbc",
   "alembic",
   "asyncpg",
   "email-validator",
   "fastapi",
   "pwdlib[argon2]",
   "pydantic-settings",
+  "pyodbc",
   "pyjwt",
   "sqlalchemy[asyncio]",
   "uvicorn[standard]",

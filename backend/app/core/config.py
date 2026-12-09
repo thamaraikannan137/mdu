@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     cors_origin: str = "http://localhost:5173"
     jwt_secret: str
     access_token_minutes: int = 30
+    bootstrap_admin_email: str | None = None
+    bootstrap_admin_password: str | None = None
 
 
 settings = Settings()

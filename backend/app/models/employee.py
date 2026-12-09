@@ -23,7 +23,7 @@ class Employee(Base):
     state: Mapped[str] = mapped_column(String(255))
     country: Mapped[str] = mapped_column(String(255))
     pincode: Mapped[str] = mapped_column(String(6))
-    user_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), unique=True)
+    user_id: Mapped[UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), unique=True)
     role_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey("roles.id"))
     role: Mapped["Role"] = relationship()
 
