@@ -16,6 +16,7 @@ import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlin
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { BrandMark } from '@/components/BrandMark'
 import { queryClient } from '@/app/queryClient'
 import { useSession } from '@/features/auth/useSession'
 import { useIsMobile } from '@/hooks/useIsMobile'
@@ -47,7 +48,7 @@ function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
   return (
     <nav className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
-        <Typography variant="h6">mdu</Typography>
+        <BrandMark />
       </div>
       <List>
         {nav.map((item) => (
@@ -118,9 +119,9 @@ export function AppShell() {
                 <MenuIcon />
               </IconButton>
             ) : null}
-            <Typography variant="h6" className="flex-1 md:hidden">
-              mdu
-            </Typography>
+            <div className="min-w-0 flex-1 md:hidden">
+              <BrandMark />
+            </div>
             <div className="hidden flex-1 md:block" />
             {who ? (
               session.data?.employee_id ? (
