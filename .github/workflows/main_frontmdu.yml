@@ -19,15 +19,39 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up Node.js version
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
           node-version: '22.x'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: https://backmdu-cadje5hyg3c2bpee.southindia-01.azurewebsites.net
+        run: |
+          npm ci
+          npm run build
+
+      - name: Package frontend
+        run: |
+          python - <<'PY'
+          import os
+          import zipfile
+
+          root = "frontend/dist"
+          with zipfile.ZipFile("frontend-dist.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+              for dirpath, _, filenames in os.walk(root):
+                  for filename in filenames:
+                      full_path = os.path.join(dirpath, filename)
+                      archive.write(full_path, os.path.relpath(full_path, root))
+          PY
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4
         with:
           name: node-app
-          path: .
+          path: frontend-dist.zip
 
   deploy:
     runs-on: ubuntu-latest
@@ -41,7 +65,7 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: node-app
-      
+
       - name: Login to Azure
         uses: azure/login@v2
         with:
@@ -55,5 +79,4 @@ jobs:
         with:
           app-name: 'frontmdu'
           slot-name: 'Production'
-          package: .
-          
+          package: frontend-dist.zip
