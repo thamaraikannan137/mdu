@@ -25,7 +25,7 @@ class Attendance(Base):
 
     @property
     def employee_name(self) -> str:
-        return self.employee.name
+        return self.employee.display_name
 
     @property
     def spans(self) -> list["AttendancePunch"]:

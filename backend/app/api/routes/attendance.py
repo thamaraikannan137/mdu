@@ -129,7 +129,7 @@ async def get_attendance_range(
         items.append(
             AttendanceRangeItem(
                 employee_id=employee.id,
-                employee_name=employee.name,
+                employee_name=employee.display_name,
                 days=[
                     AttendanceRangeDay(
                         work_date=row.work_date,
@@ -148,7 +148,7 @@ async def _roster(session: AsyncSession, work_date: date, employee_id: UUID | No
     items = [
         AttendanceRosterItem(
             employee_id=employee.id,
-            employee_name=employee.name,
+            employee_name=employee.display_name,
             status=marks[employee.id].status if employee.id in marks else None,
             spans=[AttendanceSpan.model_validate(punch) for punch in marks[employee.id].spans]
             if employee.id in marks

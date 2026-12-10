@@ -17,7 +17,8 @@ const pincodePattern = /^\d{6}$/
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function validateEmployee(values: EmployeeInput, requirePassword: boolean): string | null {
-  if (!values.name.trim()) return 'Enter a name'
+  if (!values.first_name.trim()) return 'Enter a first name'
+  if (!values.last_name.trim()) return 'Enter a last name'
   if (!values.job_title.trim()) return 'Enter a job title'
   if (!emailPattern.test(values.email)) return 'Enter an email'
   if (!values.role_id) return 'Choose a role'
@@ -54,12 +55,20 @@ export function EmployeeFields({ values, onChange, disabled = false, requirePass
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <TextField
-        label="Name"
+        label="First name"
         required
         fullWidth
-        value={values.name}
+        value={values.first_name}
         disabled={disabled}
-        onChange={(event) => setField('name', event.target.value)}
+        onChange={(event) => setField('first_name', event.target.value)}
+      />
+      <TextField
+        label="Last name"
+        required
+        fullWidth
+        value={values.last_name}
+        disabled={disabled}
+        onChange={(event) => setField('last_name', event.target.value)}
       />
       <TextField
         label="Job title"

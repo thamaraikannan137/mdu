@@ -23,6 +23,8 @@ function DetailItem({ label, value, className }: { label: string; value: string;
 function EmployeeProfile({ employee }: { employee: Employee }) {
   return (
     <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <DetailItem label="First name" value={employee.first_name} />
+      <DetailItem label="Last name" value={employee.last_name} />
       <DetailItem label="Email" value={employee.email} />
       <DetailItem label="Role" value={employee.role.name} />
       <DetailItem label="Phone" value={employee.phone} />
@@ -64,7 +66,7 @@ export function EmployeePage() {
         <>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <Typography variant="h5">{employee.name}</Typography>
+              <Typography variant="h5">{`${employee.first_name} ${employee.last_name}`.trim()}</Typography>
               <Typography color="text.secondary">{employee.job_title}</Typography>
             </div>
             {editing || !canEdit ? null : (

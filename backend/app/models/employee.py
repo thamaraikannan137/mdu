@@ -14,7 +14,8 @@ class Employee(Base):
     __tablename__ = "employees"
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
-    name: Mapped[str] = mapped_column(String(255))
+    first_name: Mapped[str] = mapped_column(String(255))
+    last_name: Mapped[str] = mapped_column(String(255))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     job_title: Mapped[str] = mapped_column(String(255))
     phone: Mapped[str] = mapped_column(String(20))
@@ -30,3 +31,10 @@ class Employee(Base):
     @property
     def can_sign_in(self) -> bool:
         return self.user_id is not None
+
+    @property
+    def display_name(self) -> str:
+        last_name = self.last_name.strip()
+        if not last_name:
+            return self.first_name
+        return f"{self.first_name} {last_name}"

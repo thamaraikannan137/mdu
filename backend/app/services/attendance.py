@@ -154,7 +154,8 @@ async def list_attendance(
     if term:
         pattern = contains_pattern(term)
         match = or_(
-            Employee.name.ilike(pattern, escape="\\"),
+            Employee.first_name.ilike(pattern, escape="\\"),
+            Employee.last_name.ilike(pattern, escape="\\"),
             Attendance.status.ilike(pattern, escape="\\"),
         )
         statement = statement.where(match)
@@ -162,7 +163,7 @@ async def list_attendance(
     column = {
         "work_date": Attendance.work_date,
         "status": Attendance.status,
-        "employee_name": Employee.name,
+        "employee_name": Employee.first_name,
     }[sort]
     direction = column.asc() if order == "asc" else column.desc()
     rows = (
@@ -177,7 +178,7 @@ async def attendance_roster(
     work_date: date,
     employee_id: UUID | None = None,
 ) -> tuple[list[Employee], dict[UUID, Attendance]]:
-    employees_query = select(Employee).order_by(Employee.name.asc(), Employee.id.asc())
+    employees_query = select(Employee).order_by(Employee.first_name.asc(), Employee.last_name.asc(), Employee.id.asc())
     marks_query = select(Attendance).where(Attendance.work_date == work_date).options(selectinload(Attendance.punches))
     if employee_id is not None:
         employees_query = employees_query.where(Employee.id == employee_id)
@@ -195,7 +196,7 @@ async def attendance_range(
 ) -> tuple[list[Employee], list[Attendance]]:
     if end < start or (end - start).days > 41:
         raise AttendanceRangeInvalid
-    employees_query = select(Employee).order_by(Employee.name.asc(), Employee.id.asc())
+    employees_query = select(Employee).order_by(Employee.first_name.asc(), Employee.last_name.asc(), Employee.id.asc())
     marks_query = (
         select(Attendance)
         .where(Attendance.work_date >= start, Attendance.work_date <= end)

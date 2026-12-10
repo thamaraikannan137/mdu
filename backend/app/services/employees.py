@@ -14,7 +14,7 @@ from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.services.search import contains_pattern
 from app.services.users import password_hash
 
-EmployeeSort = Literal["name", "email", "job_title", "phone", "city"]
+EmployeeSort = Literal["first_name", "last_name", "email", "job_title", "phone", "city"]
 SortOrder = Literal["asc", "desc"]
 
 
@@ -52,7 +52,8 @@ async def create_employee(session: AsyncSession, data: EmployeeCreate, actor_id:
     session.add(user)
     await session.flush()
     employee = Employee(
-        name=data.name,
+        first_name=data.first_name,
+        last_name=data.last_name,
         email=data.email,
         job_title=data.job_title,
         phone=data.phone,
@@ -164,7 +165,8 @@ async def list_employees(
     if term:
         pattern = contains_pattern(term)
         match = or_(
-            Employee.name.ilike(pattern, escape="\\"),
+            Employee.first_name.ilike(pattern, escape="\\"),
+            Employee.last_name.ilike(pattern, escape="\\"),
             Employee.email.ilike(pattern, escape="\\"),
             Employee.job_title.ilike(pattern, escape="\\"),
             Employee.phone.ilike(pattern, escape="\\"),
@@ -174,13 +176,18 @@ async def list_employees(
         statement = statement.where(match)
         count = count.where(match)
     column = {
-        "name": Employee.name,
+        "first_name": Employee.first_name,
+        "last_name": Employee.last_name,
         "email": Employee.email,
         "job_title": Employee.job_title,
         "phone": Employee.phone,
         "city": Employee.city,
     }[sort]
     direction = column.asc() if order == "asc" else column.desc()
-    rows = (await session.scalars(statement.order_by(direction, Employee.id.asc()).limit(limit).offset(offset))).all()
+    ordering = [direction]
+    if sort == "first_name":
+        ordering.append(Employee.last_name.asc() if order == "asc" else Employee.last_name.desc())
+    ordering.append(Employee.id.asc())
+    rows = (await session.scalars(statement.order_by(*ordering).limit(limit).offset(offset))).all()
     total = await session.scalar(count)
     return list(rows), int(total or 0)

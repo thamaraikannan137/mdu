@@ -10,7 +10,8 @@ export type Role = {
 
 export type Employee = {
   id: string
-  name: string
+  first_name: string
+  last_name: string
   email: string
   job_title: string
   role: { id: string; name: string }
@@ -28,7 +29,8 @@ export type Employee = {
 }
 
 export type EmployeeInput = {
-  name: string
+  first_name: string
+  last_name: string
   email: string
   password: string
   role_id: string
@@ -50,7 +52,8 @@ export type EmployeePage = {
 
 export function emptyEmployeeInput(): EmployeeInput {
   return {
-    name: '',
+    first_name: '',
+    last_name: '',
     email: '',
     password: '',
     role_id: '',
@@ -66,7 +69,8 @@ export function emptyEmployeeInput(): EmployeeInput {
 
 export function toEmployeeInput(employee: Employee): EmployeeInput {
   return {
-    name: employee.name,
+    first_name: employee.first_name,
+    last_name: employee.last_name,
     email: employee.email,
     password: '',
     role_id: employee.role.id,

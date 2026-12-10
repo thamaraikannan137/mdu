@@ -25,7 +25,7 @@ def _session(access: Access) -> SessionRead:
     return SessionRead(
         user=UserRead.model_validate(access.user),
         employee_id=employee.id if employee is not None else None,
-        employee_name=employee.name if employee is not None else None,
+        employee_name=employee.display_name if employee is not None else None,
         role=access.role,
         permissions=sorted(access.permissions),
     )

@@ -45,7 +45,7 @@ async def get_employees(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
     q: str | None = Query(default=None, max_length=200),
-    sort: EmployeeSort = Query(default="name"),
+    sort: EmployeeSort = Query(default="first_name"),
     order: SortOrder = Query(default="asc"),
 ) -> Page[EmployeeRead]:
     rows, total = await list_employees(session, limit=limit, offset=offset, q=q, sort=sort, order=order)

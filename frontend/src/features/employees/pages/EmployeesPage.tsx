@@ -11,7 +11,8 @@ import { useTableQuery } from '@/hooks/useTableQuery'
 import { toListParams } from '@/utils/listQuery'
 
 const columns: DataColumn<Employee>[] = [
-  { key: 'name', title: 'Name', sortable: true, render: (row) => row.name },
+  { key: 'first_name', title: 'First name', sortable: true, render: (row) => row.first_name },
+  { key: 'last_name', title: 'Last name', sortable: true, render: (row) => row.last_name },
   { key: 'email', title: 'Email', sortable: true, render: (row) => row.email },
   { key: 'phone', title: 'Phone', sortable: true, render: (row) => row.phone },
   { key: 'city', title: 'City', sortable: true, render: (row) => row.city },
@@ -21,7 +22,7 @@ const columns: DataColumn<Employee>[] = [
 
 export function EmployeesPage() {
   const navigate = useNavigate()
-  const table = useTableQuery('name')
+  const table = useTableQuery('first_name')
   const params = toListParams(table.query)
   const employeesQuery = useEmployees(params)
   const canAdd = useCan('employees.write')
@@ -53,7 +54,7 @@ export function EmployeesPage() {
           search={table.search}
           sortField={table.query.sortField}
           sortOrder={table.query.sortOrder}
-          searchPlaceholder="Name, email, phone, city"
+          searchPlaceholder="First name, last name, email, phone, city"
           emptyText={table.query.search ? 'No matching employees' : 'No employees yet'}
           onSearch={table.onSearch}
           onChange={table.onChange}
