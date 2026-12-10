@@ -1,4 +1,10 @@
 import type { AttendanceSpan, AttendanceStatus } from '@/features/attendance/attendanceApi'
+import { dayjs } from '@/utils/dayjs'
+
+function formatClock(value: string): string {
+  const parsed = dayjs(value.slice(0, 5), 'HH:mm', true)
+  return parsed.isValid() ? parsed.format('hh:mm A') : value.slice(0, 5)
+}
 
 export type DraftSpan = {
   in_time: string
@@ -14,8 +20,8 @@ export function formatSpans(spans: AttendanceSpan[]): string {
   if (spans.length === 0) return '—'
   return spans
     .map((span) => {
-      const start = span.in_time.slice(0, 5)
-      const end = span.out_time ? span.out_time.slice(0, 5) : ''
+      const start = formatClock(span.in_time)
+      const end = span.out_time ? formatClock(span.out_time) : ''
       return end ? `${start}–${end}` : `${start}–`
     })
     .join(', ')

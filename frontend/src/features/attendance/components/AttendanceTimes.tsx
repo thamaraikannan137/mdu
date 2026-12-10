@@ -27,22 +27,22 @@ export function AttendanceTimes({ spans, onChange }: AttendanceTimesProps) {
         <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <TimePicker
             label="In"
-            ampm={false}
-            format="HH:mm"
+            ampm
+            format="hh:mm A"
             value={parseTime(span.in_time)}
             onChange={(value) => update(index, 'in_time', value ? value.format('HH:mm') : '')}
             slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            className="w-full sm:w-36"
+            className="w-full sm:w-44"
           />
           <span className="hidden text-slate-400 sm:inline">–</span>
           <TimePicker
             label="Out"
-            ampm={false}
-            format="HH:mm"
+            ampm
+            format="hh:mm A"
             value={parseTime(span.out_time)}
             onChange={(value) => update(index, 'out_time', value ? value.format('HH:mm') : '')}
             slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            className="w-full sm:w-36"
+            className="w-full sm:w-44"
           />
           <IconButton
             aria-label="Remove time"
