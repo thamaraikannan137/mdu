@@ -1,0 +1,131 @@
+import TextField from '@mui/material/TextField'
+import type { CustomerInput } from '@/features/customers/customerApi'
+
+const phonePattern = /^\+?[0-9][0-9\s()-]{6,18}$/
+const pincodePattern = /^\d{6}$/
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function validateCustomer(values: CustomerInput): string | null {
+  if (!values.company_name.trim()) return 'Enter a company name'
+  if (values.email.trim() && !emailPattern.test(values.email.trim())) return 'Enter an email'
+  if (values.phone.trim() && !phonePattern.test(values.phone.trim())) return 'Enter a valid phone number'
+  if (values.pincode.trim() && !pincodePattern.test(values.pincode.trim())) return 'Enter a 6 digit pincode'
+  if (!/^\d+$/.test(values.video_limit.trim()) || Number(values.video_limit) > 999) return 'Enter a video limit from 0 to 999'
+  if (!/^\d+$/.test(values.poster_limit.trim()) || Number(values.poster_limit) > 999) return 'Enter a poster limit from 0 to 999'
+  return null
+}
+
+export type CustomerFieldsProps = {
+  values: CustomerInput
+  onChange: (values: CustomerInput) => void
+  disabled?: boolean
+}
+
+export function CustomerFields({ values, onChange, disabled = false }: CustomerFieldsProps) {
+  function setField(field: keyof CustomerInput, value: string) {
+    onChange({ ...values, [field]: value })
+  }
+
+  return (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="md:col-span-2">
+        <TextField
+          label="Company"
+          required
+          fullWidth
+          value={values.company_name}
+          disabled={disabled}
+          onChange={(event) => setField('company_name', event.target.value)}
+        />
+      </div>
+      <TextField
+        label="Videos per month"
+        required
+        type="number"
+        fullWidth
+        value={values.video_limit}
+        disabled={disabled}
+        helperText="Target for each month"
+        onChange={(event) => setField('video_limit', event.target.value)}
+        slotProps={{ htmlInput: { min: 0, max: 999 } }}
+      />
+      <TextField
+        label="Posters per month"
+        required
+        type="number"
+        fullWidth
+        value={values.poster_limit}
+        disabled={disabled}
+        helperText="Target for each month"
+        onChange={(event) => setField('poster_limit', event.target.value)}
+        slotProps={{ htmlInput: { min: 0, max: 999 } }}
+      />
+      <TextField
+        label="First name"
+        fullWidth
+        value={values.first_name}
+        disabled={disabled}
+        onChange={(event) => setField('first_name', event.target.value)}
+      />
+      <TextField
+        label="Last name"
+        fullWidth
+        value={values.last_name}
+        disabled={disabled}
+        onChange={(event) => setField('last_name', event.target.value)}
+      />
+      <TextField
+        label="Email"
+        type="email"
+        fullWidth
+        value={values.email}
+        disabled={disabled}
+        onChange={(event) => setField('email', event.target.value)}
+      />
+      <TextField
+        label="Phone"
+        fullWidth
+        value={values.phone}
+        disabled={disabled}
+        onChange={(event) => setField('phone', event.target.value)}
+      />
+      <div className="md:col-span-2">
+        <TextField
+          label="Address"
+          fullWidth
+          value={values.address}
+          disabled={disabled}
+          onChange={(event) => setField('address', event.target.value)}
+        />
+      </div>
+      <TextField
+        label="City"
+        fullWidth
+        value={values.city}
+        disabled={disabled}
+        onChange={(event) => setField('city', event.target.value)}
+      />
+      <TextField
+        label="State"
+        fullWidth
+        value={values.state}
+        disabled={disabled}
+        onChange={(event) => setField('state', event.target.value)}
+      />
+      <TextField
+        label="Country"
+        fullWidth
+        value={values.country}
+        disabled={disabled}
+        onChange={(event) => setField('country', event.target.value)}
+      />
+      <TextField
+        label="Pincode"
+        fullWidth
+        value={values.pincode}
+        disabled={disabled}
+        onChange={(event) => setField('pincode', event.target.value)}
+      />
+    </div>
+  )
+}

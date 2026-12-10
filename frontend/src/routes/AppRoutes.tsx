@@ -2,6 +2,9 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
 import { AttendancePage } from '@/features/attendance/pages/AttendancePage'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { AddCustomerPage } from '@/features/customers/pages/AddCustomerPage'
+import { CustomerPage } from '@/features/customers/pages/CustomerPage'
+import { CustomersPage } from '@/features/customers/pages/CustomersPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AddEmployeePage } from '@/features/employees/pages/AddEmployeePage'
 import { EmployeePage } from '@/features/employees/pages/EmployeePage'
@@ -50,6 +53,30 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="employees.read">
               <EmployeePage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/customers"
+          element={
+            <RequirePermission permission="customers.read">
+              <CustomersPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/customers/new"
+          element={
+            <RequirePermission permission="customers.write">
+              <AddCustomerPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/customers/:customerId"
+          element={
+            <RequirePermission permission="customers.read">
+              <CustomerPage />
             </RequirePermission>
           }
         />

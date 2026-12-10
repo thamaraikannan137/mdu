@@ -10,6 +10,7 @@ import ListItemText from '@mui/material/ListItemText'
 import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
+import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
@@ -21,15 +22,18 @@ import { useIsMobile } from '@/hooks/useIsMobile'
 import { setAccessToken } from '@/services/token'
 
 const items = [
-  { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon /> },
-  { to: '/profile', label: 'Profile', icon: <AccountCircleOutlinedIcon /> },
-  { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon /> },
-  { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon /> },
+  { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon />, permission: '' },
+  { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon />, permission: 'employees.read' },
+  { to: '/customers', label: 'Customers', icon: <BusinessOutlinedIcon />, permission: 'customers.read' },
+  { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon />, permission: '' },
 ]
+
+const profileItem = { to: '/profile', label: 'Profile', icon: <AccountCircleOutlinedIcon /> }
 
 function isSelected(path: string, to: string): boolean {
   if (to === '/attendance') return path.startsWith('/attendance')
   if (to === '/employees') return path.startsWith('/employees')
+  if (to === '/customers') return path.startsWith('/customers')
   if (to === '/profile') return path.startsWith('/profile')
   return path === to
 }
@@ -37,16 +41,11 @@ function isSelected(path: string, to: string): boolean {
 function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { pathname } = useLocation()
   const session = useSession()
-  const canViewEmployees = session.data?.permissions.includes('employees.read') ?? false
   const hasProfile = Boolean(session.data?.employee_id)
-  const nav = items.filter((item) => {
-    if (item.to === '/employees') return canViewEmployees
-    if (item.to === '/profile') return hasProfile
-    return true
-  })
+  const nav = items.filter((item) => item.permission === '' || session.data?.permissions.includes(item.permission))
 
   return (
-    <nav>
+    <nav className="flex h-full flex-col">
       <div className="flex h-16 items-center px-4">
         <Typography variant="h6">mdu</Typography>
       </div>
@@ -58,6 +57,19 @@ function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
           </ListItemButton>
         ))}
       </List>
+      {hasProfile ? (
+        <div className="mt-auto">
+          <List>
+            <ListItemButton
+              selected={isSelected(pathname, profileItem.to)}
+              onClick={() => onNavigate(profileItem.to)}
+            >
+              <ListItemIcon>{profileItem.icon}</ListItemIcon>
+              <ListItemText primary={profileItem.label} />
+            </ListItemButton>
+          </List>
+        </div>
+      ) : null}
     </nav>
   )
 }
@@ -90,11 +102,11 @@ export function AppShell() {
   return (
     <div className="min-h-screen bg-slate-50">
       {isMobile ? (
-        <Drawer open={open} onClose={() => setOpen(false)} slotProps={{ paper: { className: 'w-[220px]' } }}>
+        <Drawer open={open} onClose={() => setOpen(false)} slotProps={{ paper: { className: 'h-full w-[220px]' } }}>
           <SideNav onNavigate={go} />
         </Drawer>
       ) : (
-        <Drawer variant="permanent" open slotProps={{ paper: { className: 'w-[220px] border-r border-slate-200' } }}>
+        <Drawer variant="permanent" open slotProps={{ paper: { className: 'h-full w-[220px] border-r border-slate-200' } }}>
           <SideNav onNavigate={go} />
         </Drawer>
       )}

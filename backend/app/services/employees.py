@@ -8,6 +8,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.attendance import Attendance, AttendancePunch
+from app.models.customer import Customer
+from app.models.customer_post import CustomerPost
 from app.models.employee import Employee
 from app.models.role import Permission, Role
 from app.models.user import User
@@ -178,7 +180,7 @@ async def delete_employee(session: AsyncSession, employee: Employee, actor_id: U
 
 
 async def _clear_user_references(session: AsyncSession, user_id: UUID) -> None:
-    for model in (User, Employee, Attendance, AttendancePunch, Role, Permission):
+    for model in (User, Employee, Customer, CustomerPost, Attendance, AttendancePunch, Role, Permission):
         await session.execute(
             update(model)
             .where(model.created_by == user_id)
