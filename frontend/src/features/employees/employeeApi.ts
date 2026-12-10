@@ -101,6 +101,10 @@ export function updateEmployee(employeeId: string, input: EmployeeInput): Promis
   return api.patch<Employee>(`/employees/${employeeId}`, password ? input : details)
 }
 
+export function deleteEmployee(employeeId: string): Promise<void> {
+  return api.delete(`/employees/${employeeId}`)
+}
+
 export function fetchRoles(): Promise<Role[]> {
   return api.get<Role[]>('/roles')
 }

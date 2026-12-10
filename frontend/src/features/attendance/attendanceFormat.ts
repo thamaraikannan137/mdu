@@ -1,7 +1,7 @@
 import type { AttendanceSpan, AttendanceStatus } from '@/features/attendance/attendanceApi'
 import { dayjs } from '@/utils/dayjs'
 
-function formatClock(value: string): string {
+export function formatClock(value: string): string {
   const parsed = dayjs(value.slice(0, 5), 'HH:mm', true)
   return parsed.isValid() ? parsed.format('hh:mm A') : value.slice(0, 5)
 }

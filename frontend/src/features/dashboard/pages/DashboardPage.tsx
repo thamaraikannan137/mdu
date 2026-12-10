@@ -9,7 +9,7 @@ import Typography from '@mui/material/Typography'
 import { DataTable, type DataColumn } from '@/components/ui/DataTable/DataTable'
 import { StatusChip } from '@/components/ui/StatusChip/StatusChip'
 import type { AttendanceRosterItem, AttendanceSpan, AttendanceStatus } from '@/features/attendance/attendanceApi'
-import { formatSpans } from '@/features/attendance/attendanceFormat'
+import { formatClock, formatSpans } from '@/features/attendance/attendanceFormat'
 import { useAttendanceDay } from '@/features/attendance/useAttendance'
 import { useCan, useSession } from '@/features/auth/useSession'
 import { useTableQuery } from '@/hooks/useTableQuery'
@@ -32,7 +32,7 @@ const columns: DataColumn<AttendanceRosterItem>[] = [
         <span className="flex flex-col gap-1">
           {row.spans.map((span, index) => (
             <span key={`${span.in_time}-${index}`}>
-              {clock(span.in_time)}–{span.out_time ? clock(span.out_time) : '…'}
+              {formatClock(span.in_time)}–{span.out_time ? formatClock(span.out_time) : '…'}
             </span>
           ))}
         </span>
@@ -58,10 +58,6 @@ function hoursLabel(item: AttendanceRosterItem): string {
   const minutes = workedMinutes(item.spans)
   if (minutes <= 0) return '—'
   return formatHours(minutes)
-}
-
-function clock(value: string): string {
-  return value.slice(0, 5)
 }
 
 function minutesBetween(start: string, end: string): number {
@@ -105,14 +101,14 @@ function TimePairs({ spans }: { spans: AttendanceSpan[] }) {
               <Typography variant="body2" color="text.secondary">
                 In
               </Typography>
-              <Typography variant="h6">{clock(span.in_time)}</Typography>
+              <Typography variant="h6">{formatClock(span.in_time)}</Typography>
             </div>
             <div>
               <Typography variant="body2" color="text.secondary">
                 Out
               </Typography>
               <Typography variant="h6" className={span.out_time ? '' : 'text-amber-700'}>
-                {span.out_time ? clock(span.out_time) : 'Still in'}
+                {span.out_time ? formatClock(span.out_time) : 'Still in'}
               </Typography>
             </div>
           </div>
@@ -141,6 +137,9 @@ function EmployeeDashboard() {
           <Typography color="text.secondary">{dayjs().format('dddd, D MMM YYYY')}</Typography>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
+          <Button variant="outlined" className="w-full sm:w-auto" onClick={() => navigate('/profile')}>
+            Profile
+          </Button>
           <Button variant="outlined" className="w-full sm:w-auto" onClick={() => navigate('/attendance?view=week')}>
             Week
           </Button>

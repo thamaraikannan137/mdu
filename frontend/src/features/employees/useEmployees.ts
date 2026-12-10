@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { attendanceKeys } from '@/features/attendance/attendanceKeys'
 import {
   createEmployee,
+  deleteEmployee,
   fetchEmployee,
   fetchEmployees,
   fetchRoles,
@@ -38,6 +40,17 @@ export function useCreateEmployee() {
     mutationFn: (input: EmployeeInput) => createEmployee(input),
     onSuccess() {
       void queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+    },
+  })
+}
+
+export function useDeleteEmployee() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (employeeId: string) => deleteEmployee(employeeId),
+    onSuccess() {
+      void queryClient.invalidateQueries({ queryKey: employeeKeys.all })
+      void queryClient.invalidateQueries({ queryKey: attendanceKeys.all })
     },
   })
 }

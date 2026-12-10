@@ -1,13 +1,18 @@
 import { useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import Dialog from '@mui/material/Dialog'
+import DialogActions from '@mui/material/DialogActions'
+import DialogContent from '@mui/material/DialogContent'
+import DialogContentText from '@mui/material/DialogContentText'
+import DialogTitle from '@mui/material/DialogTitle'
 import Typography from '@mui/material/Typography'
 import { EmployeeForm } from '@/features/employees/components/EmployeeForm'
 import { toEmployeeInput, type Employee, type EmployeeInput } from '@/features/employees/employeeApi'
-import { useCan } from '@/features/auth/useSession'
-import { useEmployee, useUpdateEmployee } from '@/features/employees/useEmployees'
+import { useCan, useSession } from '@/features/auth/useSession'
+import { useDeleteEmployee, useEmployee, useUpdateEmployee } from '@/features/employees/useEmployees'
 
 function DetailItem({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
@@ -38,15 +43,21 @@ function EmployeeProfile({ employee }: { employee: Employee }) {
   )
 }
 
-export function EmployeePage() {
-  const { employeeId = '' } = useParams()
+export function EmployeePage({ employeeId: employeeIdProp }: { employeeId?: string }) {
+  const { employeeId: employeeIdParam = '' } = useParams()
+  const employeeId = employeeIdProp ?? employeeIdParam
+  const navigate = useNavigate()
+  const session = useSession()
   const employeeQuery = useEmployee(employeeId)
   const updateEmployee = useUpdateEmployee(employeeId)
+  const deleteEmployee = useDeleteEmployee()
   const canEdit = useCan('employees.write')
   const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [loadedId, setLoadedId] = useState('')
   const [values, setValues] = useState<EmployeeInput | null>(null)
   const employee = employeeQuery.data
+  const canDelete = canEdit && employee !== undefined && session.data?.employee_id !== employee.id
 
   if (employee && employee.id !== loadedId) {
     setLoadedId(employee.id)
@@ -69,10 +80,27 @@ export function EmployeePage() {
               <Typography variant="h5">{`${employee.first_name} ${employee.last_name}`.trim()}</Typography>
               <Typography color="text.secondary">{employee.job_title}</Typography>
             </div>
-            {editing || !canEdit ? null : (
-              <Button variant="outlined" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
-                Edit
-              </Button>
+            {editing || (!canEdit && !canDelete) ? null : (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {canEdit ? (
+                  <Button variant="outlined" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
+                    Edit
+                  </Button>
+                ) : null}
+                {canDelete ? (
+                  <Button
+                    variant="outlined"
+                    color="error"
+                    className="w-full sm:w-auto"
+                    onClick={() => {
+                      deleteEmployee.reset()
+                      setConfirmingDelete(true)
+                    }}
+                  >
+                    Delete
+                  </Button>
+                ) : null}
+              </div>
             )}
           </div>
           <div className="rounded-lg border border-slate-200 bg-white p-4">
@@ -101,6 +129,48 @@ export function EmployeePage() {
               <EmployeeProfile employee={employee} />
             )}
           </div>
+          <Dialog
+            open={confirmingDelete}
+            onClose={() => {
+              if (!deleteEmployee.isPending) setConfirmingDelete(false)
+            }}
+            fullWidth
+          >
+            <DialogTitle>Delete employee</DialogTitle>
+            <DialogContent className="flex flex-col gap-3">
+              {deleteEmployee.isError ? <Alert severity="error">{deleteEmployee.error.message}</Alert> : null}
+              <DialogContentText>
+                Delete {`${employee.first_name} ${employee.last_name}`.trim()}? This removes their sign-in and
+                attendance.
+              </DialogContentText>
+            </DialogContent>
+            <DialogActions className="flex flex-col gap-2 px-4 pb-4 sm:flex-row">
+              <Button
+                variant="text"
+                className="w-full sm:w-auto"
+                disabled={deleteEmployee.isPending}
+                onClick={() => setConfirmingDelete(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="contained"
+                color="error"
+                className="w-full sm:w-auto"
+                loading={deleteEmployee.isPending}
+                onClick={() => {
+                  deleteEmployee.mutate(employee.id, {
+                    onSuccess() {
+                      setConfirmingDelete(false)
+                      navigate('/employees')
+                    },
+                  })
+                }}
+              >
+                Delete
+              </Button>
+            </DialogActions>
+          </Dialog>
         </>
       ) : null}
     </div>

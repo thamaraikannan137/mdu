@@ -2,13 +2,14 @@ from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.models.attendance import Attendance, AttendancePunch
 from app.models.employee import Employee
-from app.models.role import Role
+from app.models.role import Permission, Role
 from app.models.user import User
 from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.services.search import contains_pattern
@@ -27,6 +28,14 @@ class EmployeeNotFound(Exception):
 
 
 class RoleNotFound(Exception):
+    pass
+
+
+class CannotDeleteSelf(Exception):
+    pass
+
+
+class EmployeeDeleteFailed(Exception):
     pass
 
 
@@ -148,6 +157,47 @@ async def _sync_login(
     user.updated_by = actor_id
     if password is not None:
         user.password_hash = password_hash.hash(password)
+
+
+async def delete_employee(session: AsyncSession, employee: Employee, actor_id: UUID) -> None:
+    if employee.user_id is not None and employee.user_id == actor_id:
+        raise CannotDeleteSelf
+    user_id = employee.user_id
+    await session.delete(employee)
+    await session.flush()
+    if user_id is not None:
+        await _clear_user_references(session, user_id)
+        user = await session.get(User, user_id)
+        if user is not None:
+            await session.delete(user)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+        raise EmployeeDeleteFailed
+
+
+async def _clear_user_references(session: AsyncSession, user_id: UUID) -> None:
+    for model in (User, Employee, Attendance, AttendancePunch, Role, Permission):
+        await session.execute(
+            update(model)
+            .where(model.created_by == user_id)
+            .values(created_by=None)
+            .execution_options(synchronize_session=False)
+        )
+        await session.execute(
+            update(model)
+            .where(model.updated_by == user_id)
+            .values(updated_by=None)
+            .execution_options(synchronize_session=False)
+        )
+    await session.execute(
+        update(Employee)
+        .where(Employee.user_id == user_id)
+        .values(user_id=None)
+        .execution_options(synchronize_session=False)
+    )
+    await session.flush()
 
 
 async def list_employees(

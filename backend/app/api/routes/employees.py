@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_access, require_permission
@@ -9,12 +9,15 @@ from app.schemas.employee import EmployeeCreate, EmployeeRead, EmployeeUpdate
 from app.schemas.page import Page
 from app.services.access import Access
 from app.services.employees import (
+    CannotDeleteSelf,
+    EmployeeDeleteFailed,
     EmployeeEmailAlreadyUsed,
     EmployeeNotFound,
     EmployeeSort,
     RoleNotFound,
     SortOrder,
     create_employee,
+    delete_employee,
     get_employee,
     list_employees,
     update_employee,
@@ -85,3 +88,21 @@ async def patch_employee(
     except RoleNotFound:
         raise HTTPException(status_code=422, detail="Choose a role")
     return EmployeeRead.model_validate(updated)
+
+
+@router.delete("/{employee_id}", status_code=204)
+async def delete_employee_by_id(
+    employee_id: UUID,
+    session: AsyncSession = Depends(get_db),
+    access: Access = Depends(require_permission("employees.write")),
+) -> Response:
+    try:
+        employee = await get_employee(session, employee_id)
+        await delete_employee(session, employee, actor_id=access.user.id)
+    except EmployeeNotFound:
+        raise HTTPException(status_code=404, detail="Employee not found")
+    except CannotDeleteSelf:
+        raise HTTPException(status_code=409, detail="You cannot delete your own account")
+    except EmployeeDeleteFailed:
+        raise HTTPException(status_code=409, detail="Employee could not be deleted")
+    return Response(status_code=204)

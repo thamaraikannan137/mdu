@@ -6,6 +6,7 @@ import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AddEmployeePage } from '@/features/employees/pages/AddEmployeePage'
 import { EmployeePage } from '@/features/employees/pages/EmployeePage'
 import { EmployeesPage } from '@/features/employees/pages/EmployeesPage'
+import { ProfilePage } from '@/features/employees/pages/ProfilePage'
 import { getAccessToken } from '@/services/token'
 import { GuestOnly, HomeRedirect, RequirePermission } from '@/routes/guards'
 
@@ -27,6 +28,7 @@ export function AppRoutes() {
       />
       <Route element={<RequireAuth />}>
         <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
         <Route
           path="/employees"
           element={

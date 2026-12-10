@@ -9,6 +9,7 @@ import ListItemIcon from '@mui/material/ListItemIcon'
 import ListItemText from '@mui/material/ListItemText'
 import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
+import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
@@ -21,6 +22,7 @@ import { setAccessToken } from '@/services/token'
 
 const items = [
   { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon /> },
+  { to: '/profile', label: 'Profile', icon: <AccountCircleOutlinedIcon /> },
   { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon /> },
   { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon /> },
 ]
@@ -28,6 +30,7 @@ const items = [
 function isSelected(path: string, to: string): boolean {
   if (to === '/attendance') return path.startsWith('/attendance')
   if (to === '/employees') return path.startsWith('/employees')
+  if (to === '/profile') return path.startsWith('/profile')
   return path === to
 }
 
@@ -35,7 +38,12 @@ function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { pathname } = useLocation()
   const session = useSession()
   const canViewEmployees = session.data?.permissions.includes('employees.read') ?? false
-  const nav = items.filter((item) => item.to !== '/employees' || canViewEmployees)
+  const hasProfile = Boolean(session.data?.employee_id)
+  const nav = items.filter((item) => {
+    if (item.to === '/employees') return canViewEmployees
+    if (item.to === '/profile') return hasProfile
+    return true
+  })
 
   return (
     <nav>
@@ -103,10 +111,17 @@ export function AppShell() {
             </Typography>
             <div className="hidden flex-1 md:block" />
             {who ? (
-              <Typography variant="body2" color="text.secondary" className="hidden sm:block">
-                {who}
-                {session.data?.role ? ` · ${session.data.role}` : ''}
-              </Typography>
+              session.data?.employee_id ? (
+                <Button color="inherit" className="hidden normal-case sm:inline-flex" onClick={() => go('/profile')}>
+                  {who}
+                  {session.data.role ? ` · ${session.data.role}` : ''}
+                </Button>
+              ) : (
+                <Typography variant="body2" color="text.secondary" className="hidden sm:block">
+                  {who}
+                  {session.data?.role ? ` · ${session.data.role}` : ''}
+                </Typography>
+              )
             ) : null}
             <Button color="inherit" onClick={signOut}>
               Sign out

@@ -50,6 +50,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(await errorMessage(response), response.status)
   }
 
+  if (response.status === 204) {
+    return undefined as T
+  }
+
   return response.json() as Promise<T>
 }
 
@@ -68,5 +72,8 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(body),
     })
+  },
+  delete(path: string): Promise<void> {
+    return request<void>(path, { method: 'DELETE' })
   },
 }
