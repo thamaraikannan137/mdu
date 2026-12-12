@@ -10,6 +10,7 @@ import Typography from '@mui/material/Typography'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { DatePicker } from '@mui/x-date-pickers/DatePicker'
+import { MonthPicker } from '@/components/ui/MonthPicker/MonthPicker'
 import { useCustomers } from '@/features/customers/useCustomers'
 import {
   categoryOptions,
@@ -72,10 +73,12 @@ export function MoneySection({
   canWrite,
   customerId = '',
   spendLimit,
+  showTitle = true,
 }: {
   canWrite: boolean
   customerId?: string
   spendLimit?: number
+  showTitle?: boolean
 }) {
   const locked = customerId !== ''
   const currentMonth = dayjs().format('YYYY-MM')
@@ -91,10 +94,6 @@ export function MoneySection({
   const deleteMoney = useDeleteMoney()
   const pending = createMoney.isPending || updateMoney.isPending
   const kinds = locked ? customerKinds : openKinds
-
-  function shiftMonth(amount: number) {
-    setMonth(dayjs(`${month}-01`).add(amount, 'month').format('YYYY-MM'))
-  }
 
   function openNew() {
     setEditingId(null)
@@ -175,22 +174,11 @@ export function MoneySection({
     <section className="flex flex-col gap-3">
       {locked ? null : report.isSuccess ? <OverallStrip report={report.data.overall} /> : null}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Typography variant="h6">{locked ? 'Payments this month' : 'This month'}</Typography>
-          <Typography color="text.secondary">{dayjs(`${month}-01`).format('MMMM YYYY')}</Typography>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <Button variant="outlined" className="w-full sm:w-auto" onClick={() => shiftMonth(-1)}>
-            Previous
-          </Button>
-          <Button
-            variant="outlined"
-            className="w-full sm:w-auto"
-            disabled={month >= currentMonth}
-            onClick={() => shiftMonth(1)}
-          >
-            Next
-          </Button>
+        {showTitle ? (
+          <Typography variant="body1">{locked ? 'Payments this month' : 'This month'}</Typography>
+        ) : null}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <MonthPicker month={month} onChange={setMonth} />
           {canWrite ? (
             <Button variant="contained" className="w-full sm:w-auto" onClick={adding ? () => setAdding(false) : openNew}>
               {adding ? 'Close' : 'Add entry'}
@@ -229,7 +217,7 @@ export function MoneySection({
           {locked || report.data.by_customer.length === 0 ? null : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {report.data.by_customer.map((row) => (
-                <Card key={row.customer_id} className="border border-slate-200">
+                <Card key={row.customer_id} variant="outlined" className="border-slate-200 shadow-none">
                   <div className="flex flex-col gap-1 p-3 sm:p-4">
                     <Typography className="font-medium">{row.company_name}</Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -355,22 +343,27 @@ export function MoneySection({
           ) : null}
           {deleteMoney.isError ? <Alert severity="error">{deleteMoney.error.message}</Alert> : null}
           {report.data.items.length === 0 ? (
-            <Typography color="text.secondary">Nothing recorded this month</Typography>
+            <Typography variant="body2" color="text.secondary">
+              Nothing recorded this month
+            </Typography>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {report.data.items.map((entry) => (
                 <li key={entry.id} className="rounded-lg border border-slate-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Typography className="break-words">{entry.description}</Typography>
-                      <Typography color="text.secondary">
+                      <Typography variant="body1" className="break-words">
+                        {entry.description}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">
                         {kindLabel(entry.kind)} · {entry.customer_name ?? 'mdusofttech'} ·{' '}
                         {paymentModeLabel(entry.payment_mode)} · {dayjs(entry.spent_on).format('D MMM')}
                       </Typography>
                     </div>
                     <div className="flex shrink-0 flex-col items-end">
                       <Typography
-                        className={`font-medium whitespace-nowrap ${entry.kind === 'income' ? 'text-emerald-700' : ''}`}
+                        variant="body1"
+                        className={`whitespace-nowrap ${entry.kind === 'income' ? 'text-emerald-700' : ''}`}
                       >
                         {entry.kind === 'income' ? '+' : ''}
                         {formatRupees(entry.amount_paise)}
@@ -418,12 +411,12 @@ function OverallStrip({ report }: { report: { income: number; expense: number; b
 
 function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
-    <Card className="border border-slate-200">
+    <Card variant="outlined" className="border-slate-200 shadow-none">
       <div className="flex flex-col gap-1 p-3 sm:p-4">
         <Typography variant="body2" color="text.secondary">
           {label}
         </Typography>
-        <Typography variant="h6">{value}</Typography>
+        <Typography variant="body1">{value}</Typography>
       </div>
     </Card>
   )
@@ -434,25 +427,23 @@ function LimitCard({ spentPaise, limitRupees }: { spentPaise: number; limitRupee
   const gap = spentPaise - limitPaise
   const tone =
     gap === 0
-      ? { text: 'On target', border: 'border-emerald-500', ink: 'text-emerald-700' }
+      ? { text: 'On target', ink: 'text-emerald-700' }
       : gap < 0
-        ? {
-            text: `${formatRupees(-gap)} short`,
-            border: 'border-amber-500',
-            ink: 'text-amber-700',
-          }
-        : { text: `${formatRupees(gap)} over`, border: 'border-red-500', ink: 'text-red-700' }
+        ? { text: `${formatRupees(-gap)} short`, ink: 'text-amber-700' }
+        : { text: `${formatRupees(gap)} over`, ink: 'text-red-700' }
   return (
-    <Card className={`border-2 ${tone.border}`}>
+    <Card variant="outlined" className="border-slate-200 shadow-none">
       <div className="flex flex-col gap-1 p-3 sm:p-4">
         <Typography variant="body2" color="text.secondary">
           Client expense
         </Typography>
-        <Typography variant="h6">
+        <Typography variant="body1">
           {formatRupees(spentPaise)}
-          <span className="text-base font-normal text-slate-500"> / {formatRupees(limitPaise)}</span>
+          <span className="text-slate-500"> / {formatRupees(limitPaise)}</span>
         </Typography>
-        <p className={`m-0 text-sm font-medium ${tone.ink}`}>{tone.text}</p>
+        <Typography variant="body2" className={tone.ink}>
+          {tone.text}
+        </Typography>
       </div>
     </Card>
   )

@@ -17,5 +17,20 @@ export const theme = createTheme({
   },
   typography: {
     fontFamily: 'system-ui, sans-serif',
+    h5: { fontWeight: 400 },
+    h6: { fontWeight: 400 },
+    body1: { fontWeight: 400 },
+    body2: { fontWeight: 400 },
+  },
+  components: {
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          textTransform: 'none',
+          fontWeight: 400,
+          fontSize: '1rem',
+        },
+      },
+    },
   },
 })

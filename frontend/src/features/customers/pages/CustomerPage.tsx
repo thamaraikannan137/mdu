@@ -1,14 +1,23 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
+import Tab from '@mui/material/Tab'
+import Tabs from '@mui/material/Tabs'
+import IconButton from '@mui/material/IconButton'
 import CircularProgress from '@mui/material/CircularProgress'
 import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogContentText from '@mui/material/DialogContentText'
 import DialogTitle from '@mui/material/DialogTitle'
+import Link from '@mui/material/Link'
 import Typography from '@mui/material/Typography'
+import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined'
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
+import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import { useCan } from '@/features/auth/useSession'
 import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { CustomerPosts } from '@/features/customers/components/CustomerPosts'
@@ -16,38 +25,105 @@ import { MoneySection } from '@/features/money/components/MoneySection'
 import { toCustomerInput, type Customer, type CustomerInput } from '@/features/customers/customerApi'
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from '@/features/customers/useCustomers'
 
-function shown(value: string | null): string {
-  return value && value.trim() ? value : '—'
+function filled(value: string | null): string | null {
+  const text = value?.trim()
+  return text ? text : null
 }
 
-function DetailItem({ label, value, className }: { label: string; value: string | null; className?: string }) {
+function addressLines(customer: Customer): string[] {
+  const cityLine = [filled(customer.city), filled(customer.state)].filter(Boolean).join(', ')
+  const countryLine = [filled(customer.country), filled(customer.pincode)].filter(Boolean).join(' ')
+  return [filled(customer.address), cityLine, countryLine].filter((line): line is string => Boolean(line))
+}
+
+function CustomerProfile({ customer, actions }: { customer: Customer; actions?: ReactNode }) {
+  const person = [filled(customer.first_name), filled(customer.last_name)].filter(Boolean).join(' ')
+  const initial = customer.company_name.trim().slice(0, 1).toUpperCase() || 'C'
+  const email = filled(customer.email)
+  const phone = filled(customer.phone)
+  const address = addressLines(customer)
+
   return (
-    <div className={className}>
-      <Typography variant="body2" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography>{shown(value)}</Typography>
+    <div>
+      <div className="flex items-center gap-3 bg-slate-50 px-4 py-4">
+        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1677ff] text-lg font-semibold text-white">
+          {initial}
+        </div>
+        <div className="min-w-0 flex-1">
+          <Typography variant="body1" className="break-words">
+            {customer.company_name}
+          </Typography>
+          {person ? (
+            <Typography variant="body2" color="text.secondary" className="break-words">
+              {person}
+            </Typography>
+          ) : null}
+        </div>
+        {actions ? <div className="flex shrink-0">{actions}</div> : null}
+      </div>
+      <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-2">
+          <Typography variant="body2" color="text.secondary">
+            Contact
+          </Typography>
+          {email ? (
+            <ContactRow icon={<EmailOutlinedIcon fontSize="small" />} label="Email">
+              <Typography variant="body2" className="break-all">
+                <Link href={`mailto:${email}`} underline="hover">
+                  {email}
+                </Link>
+              </Typography>
+            </ContactRow>
+          ) : null}
+          {phone ? (
+            <ContactRow icon={<PhoneOutlinedIcon fontSize="small" />} label="Phone">
+              <Typography variant="body2">
+                <Link href={`tel:${phone}`} underline="hover">
+                  {phone}
+                </Link>
+              </Typography>
+            </ContactRow>
+          ) : null}
+          {email || phone ? null : (
+            <Typography variant="body2" color="text.secondary">
+              No email or phone
+            </Typography>
+          )}
+        </div>
+        <div className="flex flex-col gap-2 border-t border-slate-100 pt-4">
+          <Typography variant="body2" color="text.secondary">
+            Address
+          </Typography>
+          {address.length > 0 ? (
+            <ContactRow icon={<PlaceOutlinedIcon fontSize="small" />} label="Location">
+              {address.map((line) => (
+                <Typography key={line} variant="body2" className="break-words">
+                  {line}
+                </Typography>
+              ))}
+            </ContactRow>
+          ) : (
+            <Typography variant="body2" color="text.secondary">
+              No address
+            </Typography>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
 
-function CustomerProfile({ customer }: { customer: Customer }) {
+function ContactRow({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
-    <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <DetailItem label="Company" value={customer.company_name} className="sm:col-span-2 lg:col-span-4" />
-      <DetailItem label="Videos per month" value={String(customer.video_limit)} />
-      <DetailItem label="Posters per month" value={String(customer.poster_limit)} />
-      <DetailItem label="Spend per month" value={String(customer.spend_limit)} />
-      <DetailItem label="First name" value={customer.first_name} />
-      <DetailItem label="Last name" value={customer.last_name} />
-      <DetailItem label="Email" value={customer.email} />
-      <DetailItem label="Phone" value={customer.phone} />
-      <DetailItem label="Address" value={customer.address} className="sm:col-span-2 lg:col-span-4" />
-      <DetailItem label="City" value={customer.city} />
-      <DetailItem label="State" value={customer.state} />
-      <DetailItem label="Country" value={customer.country} />
-      <DetailItem label="Pincode" value={customer.pincode} />
-    </dl>
+    <div className="flex items-start gap-3">
+      <span className="mt-0.5 text-slate-400">{icon}</span>
+      <div className="min-w-0">
+        <Typography variant="body2" color="text.secondary">
+          {label}
+        </Typography>
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -61,6 +137,7 @@ export function CustomerPage() {
   const canReadMoney = useCan('money.read')
   const canWriteMoney = useCan('money.write')
   const [editing, setEditing] = useState(false)
+  const [section, setSection] = useState<'posts' | 'payments'>('posts')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [loadedId, setLoadedId] = useState('')
   const [values, setValues] = useState<CustomerInput | null>(null)
@@ -70,7 +147,26 @@ export function CustomerPage() {
     setLoadedId(customer.id)
     setValues(toCustomerInput(customer))
     setEditing(false)
+    setSection('posts')
   }
+
+  const profileActions = canEdit ? (
+    <>
+      <IconButton aria-label="Edit" onClick={() => setEditing(true)}>
+        <EditOutlinedIcon />
+      </IconButton>
+      <IconButton
+        aria-label="Delete"
+        color="error"
+        onClick={() => {
+          deleteCustomer.reset()
+          setConfirmingDelete(true)
+        }}
+      >
+        <DeleteOutlinedIcon />
+      </IconButton>
+    </>
+  ) : null
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -82,69 +178,99 @@ export function CustomerPage() {
       {customerQuery.isError ? <Alert severity="error">{customerQuery.error.message}</Alert> : null}
       {customer && values ? (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <Typography variant="h5">{customer.company_name}</Typography>
-              {`${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim() ? (
-                <Typography color="text.secondary">
-                  {`${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()}
-                </Typography>
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <div>
+                <Typography variant="h6">{customer.company_name}</Typography>
+                {`${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim() ? (
+                  <Typography variant="body2" color="text.secondary">
+                    {`${customer.first_name ?? ''} ${customer.last_name ?? ''}`.trim()}
+                  </Typography>
+                ) : null}
+              </div>
+              {editing ? (
+                <div className="rounded-lg border border-slate-200 bg-white p-4">
+                  <CustomerForm
+                    values={values}
+                    onChange={setValues}
+                    pending={updateCustomer.isPending}
+                    errorMessage={updateCustomer.isError ? updateCustomer.error.message : undefined}
+                    submitLabel="Save"
+                    onCancel={() => {
+                      setValues(toCustomerInput(customer))
+                      setEditing(false)
+                      updateCustomer.reset()
+                    }}
+                    onSubmit={(input) => {
+                      updateCustomer.mutate(input, {
+                        onSuccess(updated) {
+                          setValues(toCustomerInput(updated))
+                          setEditing(false)
+                        },
+                      })
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white lg:hidden">
+                  <CustomerProfile customer={customer} actions={profileActions} />
+                </div>
+              )}
+              {canReadMoney ? (
+                <Tabs
+                  value={section}
+                  onChange={(_event, value: 'posts' | 'payments') => setSection(value)}
+                  variant="scrollable"
+                  scrollButtons={false}
+                  aria-label="Customer activity"
+                >
+                  <Tab value="posts" label="Posts" id="customer-tab-posts" aria-controls="customer-panel-posts" />
+                  <Tab
+                    value="payments"
+                    label="Payments"
+                    id="customer-tab-payments"
+                    aria-controls="customer-panel-payments"
+                  />
+                </Tabs>
+              ) : null}
+              <div
+                role="tabpanel"
+                id="customer-panel-posts"
+                aria-labelledby="customer-tab-posts"
+                hidden={canReadMoney && section !== 'posts'}
+              >
+                <CustomerPosts
+                  customerId={customer.id}
+                  canWrite={canEdit}
+                  videoLimit={customer.video_limit}
+                  posterLimit={customer.poster_limit}
+                  showTitle={!canReadMoney}
+                />
+              </div>
+              {canReadMoney ? (
+                <div
+                  role="tabpanel"
+                  id="customer-panel-payments"
+                  aria-labelledby="customer-tab-payments"
+                  hidden={section !== 'payments'}
+                >
+                  <MoneySection
+                    customerId={customer.id}
+                    spendLimit={customer.spend_limit}
+                    canWrite={canWriteMoney}
+                    showTitle={false}
+                  />
+                </div>
               ) : null}
             </div>
-            {editing || !canEdit ? null : (
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Button variant="outlined" className="w-full sm:w-auto" onClick={() => setEditing(true)}>
-                  Edit
-                </Button>
-                <Button
-                  variant="outlined"
-                  color="error"
-                  className="w-full sm:w-auto"
-                  onClick={() => {
-                    deleteCustomer.reset()
-                    setConfirmingDelete(true)
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
+            {editing ? null : (
+              <aside className="hidden w-80 shrink-0 lg:sticky lg:top-20 lg:block">
+                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                  <CustomerProfile customer={customer} actions={profileActions} />
+                </div>
+              </aside>
             )}
           </div>
-          <div className="rounded-lg border border-slate-200 bg-white p-4">
-            {editing ? (
-              <CustomerForm
-                values={values}
-                onChange={setValues}
-                pending={updateCustomer.isPending}
-                errorMessage={updateCustomer.isError ? updateCustomer.error.message : undefined}
-                submitLabel="Save"
-                onCancel={() => {
-                  setValues(toCustomerInput(customer))
-                  setEditing(false)
-                  updateCustomer.reset()
-                }}
-                onSubmit={(input) => {
-                  updateCustomer.mutate(input, {
-                    onSuccess(updated) {
-                      setValues(toCustomerInput(updated))
-                      setEditing(false)
-                    },
-                  })
-                }}
-              />
-            ) : (
-              <CustomerProfile customer={customer} />
-            )}
-          </div>
-          <CustomerPosts
-            customerId={customer.id}
-            canWrite={canEdit}
-            videoLimit={customer.video_limit}
-            posterLimit={customer.poster_limit}
-          />
-          {canReadMoney ? (
-            <MoneySection customerId={customer.id} spendLimit={customer.spend_limit} canWrite={canWriteMoney} />
-          ) : null}
           <Dialog
             open={confirmingDelete}
             onClose={() => {
