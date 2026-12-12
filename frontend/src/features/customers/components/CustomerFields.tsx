@@ -12,6 +12,9 @@ export function validateCustomer(values: CustomerInput): string | null {
   if (values.pincode.trim() && !pincodePattern.test(values.pincode.trim())) return 'Enter a 6 digit pincode'
   if (!/^\d+$/.test(values.video_limit.trim()) || Number(values.video_limit) > 999) return 'Enter a video limit from 0 to 999'
   if (!/^\d+$/.test(values.poster_limit.trim()) || Number(values.poster_limit) > 999) return 'Enter a poster limit from 0 to 999'
+  if (!/^\d+$/.test(values.spend_limit.trim()) || Number(values.spend_limit) > 10000000) {
+    return 'Enter a spend limit from 0 to 10000000'
+  }
   return null
 }
 
@@ -59,6 +62,17 @@ export function CustomerFields({ values, onChange, disabled = false }: CustomerF
         helperText="Target for each month"
         onChange={(event) => setField('poster_limit', event.target.value)}
         slotProps={{ htmlInput: { min: 0, max: 999 } }}
+      />
+      <TextField
+        label="Spend per month"
+        required
+        type="number"
+        fullWidth
+        value={values.spend_limit}
+        disabled={disabled}
+        helperText="Client expense target for each month"
+        onChange={(event) => setField('spend_limit', event.target.value)}
+        slotProps={{ htmlInput: { min: 0, max: 10000000 } }}
       />
       <TextField
         label="First name"

@@ -9,8 +9,10 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import VisibilityIcon from '@mui/icons-material/Visibility'
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
+import { DatePicker } from '@mui/x-date-pickers/DatePicker'
 import type { EmployeeInput } from '@/features/employees/employeeApi'
 import { useRoles } from '@/features/employees/useEmployees'
+import { dayjs } from '@/utils/dayjs'
 
 const phonePattern = /^\+?[0-9][0-9\s()-]{6,18}$/
 const pincodePattern = /^\d{6}$/
@@ -20,6 +22,7 @@ export function validateEmployee(values: EmployeeInput, requirePassword: boolean
   if (!values.first_name.trim()) return 'Enter a first name'
   if (!values.last_name.trim()) return 'Enter a last name'
   if (!values.job_title.trim()) return 'Enter a job title'
+  if (!values.joined_on) return 'Choose a date of joining'
   if (!emailPattern.test(values.email)) return 'Enter an email'
   if (!values.role_id) return 'Choose a role'
   if (requirePassword && values.password.length < 8) return 'Password must be at least 8 characters'
@@ -77,6 +80,15 @@ export function EmployeeFields({ values, onChange, disabled = false, requirePass
         value={values.job_title}
         disabled={disabled}
         onChange={(event) => setField('job_title', event.target.value)}
+      />
+      <DatePicker
+        label="Date of joining"
+        value={values.joined_on ? dayjs(values.joined_on) : null}
+        disabled={disabled}
+        onChange={(value) => {
+          setField('joined_on', value?.isValid() ? value.format('YYYY-MM-DD') : '')
+        }}
+        slotProps={{ textField: { required: true, fullWidth: true } }}
       />
       <TextField
         label="Email"

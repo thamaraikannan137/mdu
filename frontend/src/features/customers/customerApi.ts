@@ -15,6 +15,7 @@ export type Customer = {
   pincode: string | null
   video_limit: number
   poster_limit: number
+  spend_limit: number
   created_at: string
   updated_at: string
   created_by: string | null
@@ -34,6 +35,7 @@ export type CustomerInput = {
   pincode: string
   video_limit: string
   poster_limit: string
+  spend_limit: string
 }
 
 export type CustomerPage = {
@@ -57,6 +59,7 @@ export function emptyCustomerInput(): CustomerInput {
     pincode: '',
     video_limit: '',
     poster_limit: '',
+    spend_limit: '',
   }
 }
 
@@ -74,6 +77,7 @@ export function toCustomerInput(customer: Customer): CustomerInput {
     pincode: customer.pincode ?? '',
     video_limit: String(customer.video_limit),
     poster_limit: String(customer.poster_limit),
+    spend_limit: String(customer.spend_limit),
   }
 }
 
@@ -82,6 +86,7 @@ function customerPayload(input: CustomerInput) {
     ...input,
     video_limit: Number(input.video_limit),
     poster_limit: Number(input.poster_limit),
+    spend_limit: Number(input.spend_limit),
   }
 }
 

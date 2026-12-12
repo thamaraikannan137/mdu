@@ -12,6 +12,7 @@ import Typography from '@mui/material/Typography'
 import { useCan } from '@/features/auth/useSession'
 import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { CustomerPosts } from '@/features/customers/components/CustomerPosts'
+import { MoneySection } from '@/features/money/components/MoneySection'
 import { toCustomerInput, type Customer, type CustomerInput } from '@/features/customers/customerApi'
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from '@/features/customers/useCustomers'
 
@@ -36,6 +37,7 @@ function CustomerProfile({ customer }: { customer: Customer }) {
       <DetailItem label="Company" value={customer.company_name} className="sm:col-span-2 lg:col-span-4" />
       <DetailItem label="Videos per month" value={String(customer.video_limit)} />
       <DetailItem label="Posters per month" value={String(customer.poster_limit)} />
+      <DetailItem label="Spend per month" value={String(customer.spend_limit)} />
       <DetailItem label="First name" value={customer.first_name} />
       <DetailItem label="Last name" value={customer.last_name} />
       <DetailItem label="Email" value={customer.email} />
@@ -56,6 +58,8 @@ export function CustomerPage() {
   const updateCustomer = useUpdateCustomer(customerId)
   const deleteCustomer = useDeleteCustomer()
   const canEdit = useCan('customers.write')
+  const canReadMoney = useCan('money.read')
+  const canWriteMoney = useCan('money.write')
   const [editing, setEditing] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [loadedId, setLoadedId] = useState('')
@@ -138,6 +142,9 @@ export function CustomerPage() {
             videoLimit={customer.video_limit}
             posterLimit={customer.poster_limit}
           />
+          {canReadMoney ? (
+            <MoneySection customerId={customer.id} spendLimit={customer.spend_limit} canWrite={canWriteMoney} />
+          ) : null}
           <Dialog
             open={confirmingDelete}
             onClose={() => {
@@ -149,8 +156,8 @@ export function CustomerPage() {
             <DialogContent className="flex flex-col gap-3">
               {deleteCustomer.isError ? <Alert severity="error">{deleteCustomer.error.message}</Alert> : null}
               <DialogContentText>
-                Delete {customer.company_name}? This removes their client record and the videos and posters posted for
-                them.
+                Delete {customer.company_name}? This removes their client record, the videos and posters posted for
+                them, and the payments marked for them.
               </DialogContentText>
             </DialogContent>
             <DialogActions className="flex flex-col gap-2 px-4 pb-4 sm:flex-row">

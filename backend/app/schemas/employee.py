@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -11,6 +11,7 @@ class EmployeeCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     role_id: UUID
     job_title: str = Field(min_length=1, max_length=255)
+    joined_on: date
     phone: str = Field(min_length=7, max_length=20, pattern=r"^\+?[0-9][0-9\s()-]{6,18}$")
     address: str = Field(min_length=1, max_length=255)
     city: str = Field(min_length=1, max_length=255)
@@ -26,6 +27,7 @@ class EmployeeUpdate(BaseModel):
     password: str | None = Field(default=None, min_length=8, max_length=128)
     role_id: UUID | None = None
     job_title: str | None = Field(default=None, min_length=1, max_length=255)
+    joined_on: date | None = None
     phone: str | None = Field(default=None, min_length=7, max_length=20, pattern=r"^\+?[0-9][0-9\s()-]{6,18}$")
     address: str | None = Field(default=None, min_length=1, max_length=255)
     city: str | None = Field(default=None, min_length=1, max_length=255)
@@ -49,6 +51,7 @@ class EmployeeRead(BaseModel):
     last_name: str
     email: EmailStr
     job_title: str
+    joined_on: date | None
     role: RoleSummary
     can_sign_in: bool
     phone: str

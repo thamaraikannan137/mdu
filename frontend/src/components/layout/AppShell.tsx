@@ -10,11 +10,13 @@ import ListItemText from '@mui/material/ListItemText'
 import Toolbar from '@mui/material/Toolbar'
 import Typography from '@mui/material/Typography'
 import AccountCircleOutlinedIcon from '@mui/icons-material/AccountCircleOutlined'
+import ApartmentOutlinedIcon from '@mui/icons-material/ApartmentOutlined'
 import BusinessOutlinedIcon from '@mui/icons-material/BusinessOutlined'
 import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
 import { queryClient } from '@/app/queryClient'
@@ -26,6 +28,8 @@ const items = [
   { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon />, permission: '' },
   { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon />, permission: 'employees.read' },
   { to: '/customers', label: 'Customers', icon: <BusinessOutlinedIcon />, permission: 'customers.read' },
+  { to: '/money', label: 'Money', icon: <PaymentsOutlinedIcon />, permission: 'money.read' },
+  { to: '/company', label: 'Company', icon: <ApartmentOutlinedIcon />, permission: 'company.read' },
   { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon />, permission: '' },
 ]
 
@@ -35,6 +39,8 @@ function isSelected(path: string, to: string): boolean {
   if (to === '/attendance') return path.startsWith('/attendance')
   if (to === '/employees') return path.startsWith('/employees')
   if (to === '/customers') return path.startsWith('/customers')
+  if (to === '/money') return path.startsWith('/money')
+  if (to === '/company') return path.startsWith('/company')
   if (to === '/profile') return path.startsWith('/profile')
   return path === to
 }

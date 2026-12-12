@@ -14,6 +14,7 @@ export type Employee = {
   last_name: string
   email: string
   job_title: string
+  joined_on: string | null
   role: { id: string; name: string }
   can_sign_in: boolean
   phone: string
@@ -35,6 +36,7 @@ export type EmployeeInput = {
   password: string
   role_id: string
   job_title: string
+  joined_on: string
   phone: string
   address: string
   city: string
@@ -58,6 +60,7 @@ export function emptyEmployeeInput(): EmployeeInput {
     password: '',
     role_id: '',
     job_title: '',
+    joined_on: '',
     phone: '',
     address: '',
     city: '',
@@ -75,6 +78,7 @@ export function toEmployeeInput(employee: Employee): EmployeeInput {
     password: '',
     role_id: employee.role.id,
     job_title: employee.job_title,
+    joined_on: employee.joined_on ?? '',
     phone: employee.phone,
     address: employee.address,
     city: employee.city,

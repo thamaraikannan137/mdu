@@ -5,11 +5,13 @@ import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { AddCustomerPage } from '@/features/customers/pages/AddCustomerPage'
 import { CustomerPage } from '@/features/customers/pages/CustomerPage'
 import { CustomersPage } from '@/features/customers/pages/CustomersPage'
+import { CompanyPage } from '@/features/company/pages/CompanyPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AddEmployeePage } from '@/features/employees/pages/AddEmployeePage'
 import { EmployeePage } from '@/features/employees/pages/EmployeePage'
 import { EmployeesPage } from '@/features/employees/pages/EmployeesPage'
 import { ProfilePage } from '@/features/employees/pages/ProfilePage'
+import { MoneyPage } from '@/features/money/pages/MoneyPage'
 import { getAccessToken } from '@/services/token'
 import { GuestOnly, HomeRedirect, RequirePermission } from '@/routes/guards'
 
@@ -77,6 +79,22 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="customers.read">
               <CustomerPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/money"
+          element={
+            <RequirePermission permission="money.read">
+              <MoneyPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/company"
+          element={
+            <RequirePermission permission="company.read">
+              <CompanyPage />
             </RequirePermission>
           }
         />

@@ -40,6 +40,7 @@ async def create_customer(session: AsyncSession, data: CustomerCreate, actor_id:
         pincode=data.pincode,
         video_limit=data.video_limit,
         poster_limit=data.poster_limit,
+        spend_limit=data.spend_limit,
         created_by=actor_id,
         updated_by=actor_id,
     )

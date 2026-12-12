@@ -8,8 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.attendance import Attendance, AttendancePunch
+from app.models.company import Company
 from app.models.customer import Customer
 from app.models.customer_post import CustomerPost
+from app.models.money_entry import MoneyEntry
 from app.models.employee import Employee
 from app.models.role import Permission, Role
 from app.models.user import User
@@ -17,7 +19,7 @@ from app.schemas.employee import EmployeeCreate, EmployeeUpdate
 from app.services.search import contains_pattern
 from app.services.users import password_hash
 
-EmployeeSort = Literal["first_name", "last_name", "email", "job_title", "phone", "city"]
+EmployeeSort = Literal["first_name", "last_name", "email", "job_title", "joined_on", "phone", "city"]
 SortOrder = Literal["asc", "desc"]
 
 
@@ -67,6 +69,7 @@ async def create_employee(session: AsyncSession, data: EmployeeCreate, actor_id:
         last_name=data.last_name,
         email=data.email,
         job_title=data.job_title,
+        joined_on=data.joined_on,
         phone=data.phone,
         address=data.address,
         city=data.city,
@@ -180,7 +183,7 @@ async def delete_employee(session: AsyncSession, employee: Employee, actor_id: U
 
 
 async def _clear_user_references(session: AsyncSession, user_id: UUID) -> None:
-    for model in (User, Employee, Customer, CustomerPost, Attendance, AttendancePunch, Role, Permission):
+    for model in (User, Employee, Customer, CustomerPost, Company, MoneyEntry, Attendance, AttendancePunch, Role, Permission):
         await session.execute(
             update(model)
             .where(model.created_by == user_id)
@@ -232,6 +235,7 @@ async def list_employees(
         "last_name": Employee.last_name,
         "email": Employee.email,
         "job_title": Employee.job_title,
+        "joined_on": Employee.joined_on,
         "phone": Employee.phone,
         "city": Employee.city,
     }[sort]

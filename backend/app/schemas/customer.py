@@ -24,6 +24,7 @@ class CustomerCreate(BaseModel):
     pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
     video_limit: int = Field(ge=0, le=999)
     poster_limit: int = Field(ge=0, le=999)
+    spend_limit: int = Field(ge=0, le=10_000_000)
 
     @field_validator("company_name", mode="before")
     @classmethod
@@ -62,6 +63,7 @@ class CustomerUpdate(BaseModel):
     pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
     video_limit: int | None = Field(default=None, ge=0, le=999)
     poster_limit: int | None = Field(default=None, ge=0, le=999)
+    spend_limit: int | None = Field(default=None, ge=0, le=10_000_000)
 
     @field_validator("company_name", mode="before")
     @classmethod
@@ -103,6 +105,7 @@ class CustomerRead(BaseModel):
     pincode: str | None
     video_limit: int
     poster_limit: int
+    spend_limit: int
     created_at: datetime
     updated_at: datetime
     created_by: UUID | None

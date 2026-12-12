@@ -13,6 +13,7 @@ import { EmployeeForm } from '@/features/employees/components/EmployeeForm'
 import { toEmployeeInput, type Employee, type EmployeeInput } from '@/features/employees/employeeApi'
 import { useCan, useSession } from '@/features/auth/useSession'
 import { useDeleteEmployee, useEmployee, useUpdateEmployee } from '@/features/employees/useEmployees'
+import { dayjs } from '@/utils/dayjs'
 
 function DetailItem({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
@@ -32,6 +33,10 @@ function EmployeeProfile({ employee }: { employee: Employee }) {
       <DetailItem label="Last name" value={employee.last_name} />
       <DetailItem label="Email" value={employee.email} />
       <DetailItem label="Role" value={employee.role.name} />
+      <DetailItem
+        label="Date of joining"
+        value={employee.joined_on ? dayjs(employee.joined_on).format('D MMM YYYY') : '—'}
+      />
       <DetailItem label="Phone" value={employee.phone} />
       <DetailItem label="Sign in" value={employee.can_sign_in ? 'Yes' : 'No password yet'} />
       <DetailItem label="Address" value={employee.address} className="md:col-span-2" />

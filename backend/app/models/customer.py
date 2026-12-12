@@ -22,6 +22,7 @@ class Customer(Base):
     pincode: Mapped[str | None] = mapped_column(String(6), nullable=True)
     video_limit: Mapped[int] = mapped_column(Integer)
     poster_limit: Mapped[int] = mapped_column(Integer)
+    spend_limit: Mapped[int] = mapped_column(Integer)
 
     @property
     def contact_name(self) -> str:

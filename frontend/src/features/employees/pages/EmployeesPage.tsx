@@ -8,6 +8,7 @@ import type { Employee } from '@/features/employees/employeeApi'
 import { useCan } from '@/features/auth/useSession'
 import { useEmployees } from '@/features/employees/useEmployees'
 import { useTableQuery } from '@/hooks/useTableQuery'
+import { dayjs } from '@/utils/dayjs'
 import { toListParams } from '@/utils/listQuery'
 
 const columns: DataColumn<Employee>[] = [
@@ -17,6 +18,12 @@ const columns: DataColumn<Employee>[] = [
   { key: 'phone', title: 'Phone', sortable: true, render: (row) => row.phone },
   { key: 'city', title: 'City', sortable: true, render: (row) => row.city },
   { key: 'job_title', title: 'Job title', sortable: true, render: (row) => row.job_title },
+  {
+    key: 'joined_on',
+    title: 'Joined',
+    sortable: true,
+    render: (row) => (row.joined_on ? dayjs(row.joined_on).format('D MMM YYYY') : '—'),
+  },
   { key: 'role', title: 'Role', render: (row) => row.role.name },
 ]
 
