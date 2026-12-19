@@ -19,6 +19,7 @@ import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined'
 import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined'
 import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import { useCan } from '@/features/auth/useSession'
+import { CustomerCredentials } from '@/features/customers/components/CustomerCredentials'
 import { CustomerForm } from '@/features/customers/components/CustomerForm'
 import { CustomerPosts } from '@/features/customers/components/CustomerPosts'
 import { MoneySection } from '@/features/money/components/MoneySection'
@@ -137,7 +138,7 @@ export function CustomerPage() {
   const canReadMoney = useCan('money.read')
   const canWriteMoney = useCan('money.write')
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState<'posts' | 'payments'>('posts')
+  const [section, setSection] = useState<'posts' | 'payments' | 'credentials'>('posts')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [loadedId, setLoadedId] = useState('')
   const [values, setValues] = useState<CustomerInput | null>(null)
@@ -216,35 +217,41 @@ export function CustomerPage() {
                   <CustomerProfile customer={customer} actions={profileActions} />
                 </div>
               )}
-              {canReadMoney ? (
-                <Tabs
-                  value={section}
-                  onChange={(_event, value: 'posts' | 'payments') => setSection(value)}
-                  variant="scrollable"
-                  scrollButtons={false}
-                  aria-label="Customer activity"
-                >
-                  <Tab value="posts" label="Posts" id="customer-tab-posts" aria-controls="customer-panel-posts" />
+              <Tabs
+                value={section === 'payments' && !canReadMoney ? 'posts' : section}
+                onChange={(_event, value: 'posts' | 'payments' | 'credentials') => setSection(value)}
+                variant="scrollable"
+                scrollButtons={false}
+                aria-label="Customer activity"
+              >
+                <Tab value="posts" label="Posts" id="customer-tab-posts" aria-controls="customer-panel-posts" />
+                {canReadMoney ? (
                   <Tab
                     value="payments"
                     label="Payments"
                     id="customer-tab-payments"
                     aria-controls="customer-panel-payments"
                   />
-                </Tabs>
-              ) : null}
+                ) : null}
+                <Tab
+                  value="credentials"
+                  label="Credentials"
+                  id="customer-tab-credentials"
+                  aria-controls="customer-panel-credentials"
+                />
+              </Tabs>
               <div
                 role="tabpanel"
                 id="customer-panel-posts"
                 aria-labelledby="customer-tab-posts"
-                hidden={canReadMoney && section !== 'posts'}
+                hidden={section !== 'posts'}
               >
                 <CustomerPosts
                   customerId={customer.id}
                   canWrite={canEdit}
                   videoLimit={customer.video_limit}
                   posterLimit={customer.poster_limit}
-                  showTitle={!canReadMoney}
+                  showTitle={false}
                 />
               </div>
               {canReadMoney ? (
@@ -262,6 +269,14 @@ export function CustomerPage() {
                   />
                 </div>
               ) : null}
+              <div
+                role="tabpanel"
+                id="customer-panel-credentials"
+                aria-labelledby="customer-tab-credentials"
+                hidden={section !== 'credentials'}
+              >
+                <CustomerCredentials customerId={customer.id} canWrite={canEdit} />
+              </div>
             </div>
             {editing ? null : (
               <aside className="hidden w-80 shrink-0 lg:sticky lg:top-20 lg:block">

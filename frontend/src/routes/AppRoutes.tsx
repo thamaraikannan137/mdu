@@ -5,6 +5,9 @@ import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { AddCustomerPage } from '@/features/customers/pages/AddCustomerPage'
 import { CustomerPage } from '@/features/customers/pages/CustomerPage'
 import { CustomersPage } from '@/features/customers/pages/CustomersPage'
+import { AddLeadPage } from '@/features/leads/pages/AddLeadPage'
+import { LeadPage } from '@/features/leads/pages/LeadPage'
+import { LeadsPage } from '@/features/leads/pages/LeadsPage'
 import { CompanyPage } from '@/features/company/pages/CompanyPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { AddEmployeePage } from '@/features/employees/pages/AddEmployeePage'
@@ -79,6 +82,30 @@ export function AppRoutes() {
           element={
             <RequirePermission permission="customers.read">
               <CustomerPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/leads"
+          element={
+            <RequirePermission permission="leads.read">
+              <LeadsPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/leads/new"
+          element={
+            <RequirePermission permission="leads.write">
+              <AddLeadPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/leads/:leadId"
+          element={
+            <RequirePermission permission="leads.read">
+              <LeadPage />
             </RequirePermission>
           }
         />

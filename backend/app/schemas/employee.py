@@ -1,7 +1,14 @@
 from datetime import date, datetime
+from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
+
+
+def _birth_date_not_in_future(value: date | None) -> date | None:
+    if value is not None and value > date.today():
+        raise ValueError("Date of birth cannot be in the future")
+    return value
 
 
 class EmployeeCreate(BaseModel):
@@ -12,12 +19,27 @@ class EmployeeCreate(BaseModel):
     role_id: UUID
     job_title: str = Field(min_length=1, max_length=255)
     joined_on: date
+    date_of_birth: date
     phone: str = Field(min_length=7, max_length=20, pattern=r"^\+?[0-9][0-9\s()-]{6,18}$")
     address: str = Field(min_length=1, max_length=255)
     city: str = Field(min_length=1, max_length=255)
     state: str = Field(min_length=1, max_length=255)
     country: str = Field(min_length=1, max_length=255)
     pincode: str = Field(pattern=r"^\d{6}$")
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def date_of_birth_not_in_future(cls, value: date) -> date:
+        checked = _birth_date_not_in_future(value)
+        if checked is None:
+            raise ValueError("Date of birth is required")
+        return checked
+
+    @model_validator(mode="after")
+    def birth_before_joining(self) -> Self:
+        if self.date_of_birth >= self.joined_on:
+            raise ValueError("Date of birth must be before the date of joining")
+        return self
 
 
 class EmployeeUpdate(BaseModel):
@@ -28,12 +50,24 @@ class EmployeeUpdate(BaseModel):
     role_id: UUID | None = None
     job_title: str | None = Field(default=None, min_length=1, max_length=255)
     joined_on: date | None = None
+    date_of_birth: date | None = None
     phone: str | None = Field(default=None, min_length=7, max_length=20, pattern=r"^\+?[0-9][0-9\s()-]{6,18}$")
     address: str | None = Field(default=None, min_length=1, max_length=255)
     city: str | None = Field(default=None, min_length=1, max_length=255)
     state: str | None = Field(default=None, min_length=1, max_length=255)
     country: str | None = Field(default=None, min_length=1, max_length=255)
     pincode: str | None = Field(default=None, pattern=r"^\d{6}$")
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def date_of_birth_not_in_future(cls, value: date | None) -> date | None:
+        return _birth_date_not_in_future(value)
+
+    @model_validator(mode="after")
+    def birth_before_joining(self) -> Self:
+        if self.date_of_birth is not None and self.joined_on is not None and self.date_of_birth >= self.joined_on:
+            raise ValueError("Date of birth must be before the date of joining")
+        return self
 
 
 class RoleSummary(BaseModel):
@@ -52,6 +86,7 @@ class EmployeeRead(BaseModel):
     email: EmailStr
     job_title: str
     joined_on: date | None
+    date_of_birth: date | None
     role: RoleSummary
     can_sign_in: bool
     phone: str

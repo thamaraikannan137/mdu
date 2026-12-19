@@ -37,6 +37,10 @@ function EmployeeProfile({ employee }: { employee: Employee }) {
         label="Date of joining"
         value={employee.joined_on ? dayjs(employee.joined_on).format('D MMM YYYY') : '—'}
       />
+      <DetailItem
+        label="Date of birth"
+        value={employee.date_of_birth ? dayjs(employee.date_of_birth).format('D MMM YYYY') : '—'}
+      />
       <DetailItem label="Phone" value={employee.phone} />
       <DetailItem label="Sign in" value={employee.can_sign_in ? 'Yes' : 'No password yet'} />
       <DetailItem label="Address" value={employee.address} className="md:col-span-2" />

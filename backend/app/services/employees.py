@@ -35,6 +35,10 @@ class RoleNotFound(Exception):
     pass
 
 
+class InvalidEmployeeDates(Exception):
+    pass
+
+
 class CannotDeleteSelf(Exception):
     pass
 
@@ -70,6 +74,7 @@ async def create_employee(session: AsyncSession, data: EmployeeCreate, actor_id:
         email=data.email,
         job_title=data.job_title,
         joined_on=data.joined_on,
+        date_of_birth=data.date_of_birth,
         phone=data.phone,
         address=data.address,
         city=data.city,
@@ -123,6 +128,12 @@ async def update_employee(
         if value is None:
             continue
         setattr(employee, key, value)
+    if (
+        employee.date_of_birth is not None
+        and employee.joined_on is not None
+        and employee.date_of_birth >= employee.joined_on
+    ):
+        raise InvalidEmployeeDates
     now = datetime.now(UTC)
     employee.updated_at = now
     employee.updated_by = actor_id

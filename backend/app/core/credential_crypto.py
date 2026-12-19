@@ -1,0 +1,27 @@
+import base64
+import hashlib
+
+from cryptography.fernet import Fernet, InvalidToken
+
+from app.core.config import settings
+
+
+def _fernet() -> Fernet:
+    secret = settings.credentials_key or settings.jwt_secret
+    key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode()).digest())
+    return Fernet(key)
+
+
+def encrypt_secret(value: str) -> str:
+    if value == "":
+        return ""
+    return _fernet().encrypt(value.encode()).decode()
+
+
+def decrypt_secret(value: str) -> str:
+    if value == "":
+        return ""
+    try:
+        return _fernet().decrypt(value.encode()).decode()
+    except InvalidToken:
+        return ""

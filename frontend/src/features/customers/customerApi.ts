@@ -109,3 +109,25 @@ export function updateCustomer(customerId: string, input: CustomerInput): Promis
 export function deleteCustomer(customerId: string): Promise<void> {
   return api.delete(`/customers/${customerId}`)
 }
+
+export type CredentialPlatform = 'instagram' | 'facebook' | 'email' | 'youtube'
+
+export type CustomerCredential = {
+  platform: CredentialPlatform
+  username: string
+  password: string
+  page_url: string
+}
+
+export type CustomerCredentials = {
+  customer_id: string
+  items: CustomerCredential[]
+}
+
+export function fetchCustomerCredentials(customerId: string): Promise<CustomerCredentials> {
+  return api.get<CustomerCredentials>(`/customers/${customerId}/credentials`)
+}
+
+export function saveCustomerCredentials(customerId: string, items: CustomerCredential[]): Promise<CustomerCredentials> {
+  return api.put<CustomerCredentials>(`/customers/${customerId}/credentials`, { items })
+}

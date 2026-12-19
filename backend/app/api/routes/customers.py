@@ -6,9 +6,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import require_permission
 from app.core.database import get_db
 from app.schemas.customer import CustomerCreate, CustomerRead, CustomerUpdate
+from app.schemas.customer_credential import CustomerCredentialsRead, CustomerCredentialsUpdate
 from app.schemas.customer_post import CustomerPostCreate, CustomerPostMonth, CustomerPostRead
 from app.schemas.page import Page
 from app.services.access import Access
+from app.services.customer_credentials import list_credentials, save_credentials
 from app.services.customer_posts import PostNotFound, create_post, delete_post, list_posts
 from app.services.customers import (
     CustomerEmailAlreadyUsed,
@@ -95,6 +97,31 @@ async def delete_customer_by_id(
     except CustomerNotFound:
         raise HTTPException(status_code=404, detail="Customer not found")
     return Response(status_code=204)
+
+
+@router.get("/{customer_id}/credentials", response_model=CustomerCredentialsRead)
+async def get_customer_credentials(
+    customer_id: UUID,
+    session: AsyncSession = Depends(get_db),
+    _: Access = Depends(require_permission("customers.read")),
+) -> CustomerCredentialsRead:
+    try:
+        return await list_credentials(session, customer_id)
+    except CustomerNotFound:
+        raise HTTPException(status_code=404, detail="Customer not found")
+
+
+@router.put("/{customer_id}/credentials", response_model=CustomerCredentialsRead)
+async def put_customer_credentials(
+    customer_id: UUID,
+    data: CustomerCredentialsUpdate,
+    session: AsyncSession = Depends(get_db),
+    access: Access = Depends(require_permission("customers.write")),
+) -> CustomerCredentialsRead:
+    try:
+        return await save_credentials(session, customer_id, data, actor_id=access.user.id)
+    except CustomerNotFound:
+        raise HTTPException(status_code=404, detail="Customer not found")
 
 
 @router.get("/{customer_id}/posts", response_model=CustomerPostMonth)

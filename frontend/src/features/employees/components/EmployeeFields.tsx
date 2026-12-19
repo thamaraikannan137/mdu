@@ -23,6 +23,9 @@ export function validateEmployee(values: EmployeeInput, requirePassword: boolean
   if (!values.last_name.trim()) return 'Enter a last name'
   if (!values.job_title.trim()) return 'Enter a job title'
   if (!values.joined_on) return 'Choose a date of joining'
+  if (!values.date_of_birth) return 'Choose a date of birth'
+  if (values.date_of_birth > dayjs().format('YYYY-MM-DD')) return 'Date of birth cannot be in the future'
+  if (values.date_of_birth >= values.joined_on) return 'Date of birth must be before the date of joining'
   if (!emailPattern.test(values.email)) return 'Enter an email'
   if (!values.role_id) return 'Choose a role'
   if (requirePassword && values.password.length < 8) return 'Password must be at least 8 characters'
@@ -87,6 +90,17 @@ export function EmployeeFields({ values, onChange, disabled = false, requirePass
         disabled={disabled}
         onChange={(value) => {
           setField('joined_on', value?.isValid() ? value.format('YYYY-MM-DD') : '')
+        }}
+        slotProps={{ textField: { required: true, fullWidth: true } }}
+      />
+      <DatePicker
+        label="Date of birth"
+        disableFuture
+        maxDate={values.joined_on ? dayjs(values.joined_on).subtract(1, 'day') : dayjs()}
+        value={values.date_of_birth ? dayjs(values.date_of_birth) : null}
+        disabled={disabled}
+        onChange={(value) => {
+          setField('date_of_birth', value?.isValid() ? value.format('YYYY-MM-DD') : '')
         }}
         slotProps={{ textField: { required: true, fullWidth: true } }}
       />

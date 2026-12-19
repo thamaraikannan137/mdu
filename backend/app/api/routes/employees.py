@@ -14,6 +14,7 @@ from app.services.employees import (
     EmployeeEmailAlreadyUsed,
     EmployeeNotFound,
     EmployeeSort,
+    InvalidEmployeeDates,
     RoleNotFound,
     SortOrder,
     create_employee,
@@ -87,6 +88,8 @@ async def patch_employee(
         raise HTTPException(status_code=409, detail="Email already used")
     except RoleNotFound:
         raise HTTPException(status_code=422, detail="Choose a role")
+    except InvalidEmployeeDates:
+        raise HTTPException(status_code=422, detail="Date of birth must be before the date of joining")
     return EmployeeRead.model_validate(updated)
 
 

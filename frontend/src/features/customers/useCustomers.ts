@@ -3,8 +3,11 @@ import {
   createCustomer,
   deleteCustomer,
   fetchCustomer,
+  fetchCustomerCredentials,
   fetchCustomers,
+  saveCustomerCredentials,
   updateCustomer,
+  type CustomerCredential,
   type CustomerInput,
 } from '@/features/customers/customerApi'
 import { customerKeys } from '@/features/customers/customerKeys'
@@ -42,6 +45,24 @@ export function useUpdateCustomer(customerId: string) {
     onSuccess(customer) {
       queryClient.setQueryData(customerKeys.detail(customer.id), customer)
       void queryClient.invalidateQueries({ queryKey: customerKeys.all })
+    },
+  })
+}
+
+export function useCustomerCredentials(customerId: string) {
+  return useQuery({
+    queryKey: customerKeys.credentials(customerId),
+    queryFn: () => fetchCustomerCredentials(customerId),
+    enabled: customerId !== '',
+  })
+}
+
+export function useSaveCustomerCredentials(customerId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (items: CustomerCredential[]) => saveCustomerCredentials(customerId, items),
+    onSuccess(credentials) {
+      queryClient.setQueryData(customerKeys.credentials(customerId), credentials)
     },
   })
 }
