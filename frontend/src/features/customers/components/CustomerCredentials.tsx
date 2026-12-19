@@ -94,7 +94,7 @@ export function CustomerCredentials({ customerId, canWrite }: { customerId: stri
               const item = items.find((entry) => entry.platform === platform.key)
               const shown = visible[platform.key] === true
               return (
-                <div key={platform.key} className="rounded-lg border border-slate-200 bg-white p-4">
+                <div key={platform.key} className="rounded-xl border border-slate-200 bg-white p-4">
                   <Typography variant="body1" className="mb-3">
                     {platform.label}
                   </Typography>

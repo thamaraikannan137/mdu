@@ -23,7 +23,7 @@ export function MonthPicker({ month, onChange }: MonthPickerProps) {
       <IconButton aria-label="Previous month" className="shrink-0" onClick={() => shift(-1)}>
         <ChevronLeftIcon />
       </IconButton>
-      <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+      <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
         <DatePicker
           views={['year', 'month']}
           openTo="month"

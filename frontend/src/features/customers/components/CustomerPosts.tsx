@@ -1,18 +1,23 @@
 import { useState } from 'react'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
 import CircularProgress from '@mui/material/CircularProgress'
 import IconButton from '@mui/material/IconButton'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import { DatePicker } from '@mui/x-date-pickers/DatePicker'
-import { formatDuration, platformLabels, type CustomerPostInput, type Platform } from '@/features/customers/videoApi'
+import { formatDuration, type CustomerPost, type CustomerPostInput, type Platform } from '@/features/customers/videoApi'
 import { MonthPicker } from '@/components/ui/MonthPicker/MonthPicker'
 import { useCreateCustomerPost, useCustomerPosts, useDeleteCustomerPost } from '@/features/customers/useCustomerPosts'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { dayjs } from '@/utils/dayjs'
 
 const platforms: { key: Platform; label: string }[] = [
@@ -33,6 +38,81 @@ function emptyDraft(month: string): CustomerPostInput {
     youtube: false,
     duration_seconds: null,
   }
+}
+
+function planCopy(count: number, limit: number): { text: string; ink: string; percent: string } {
+  if (limit <= 0) {
+    return { text: count === 1 ? '1 posted' : `${count} posted`, ink: 'text-slate-600', percent: 'No plan set' }
+  }
+  const percent = `${Math.round((count / limit) * 100)}% of plan`
+  if (count < limit) {
+    const left = limit - count
+    return { text: left === 1 ? '1 to go' : `${left} to go`, ink: 'text-amber-700', percent }
+  }
+  if (count === limit) return { text: 'Plan met', ink: 'text-emerald-700', percent }
+  const extra = count - limit
+  return { text: extra === 1 ? '+1 over plan' : `+${extra} over plan`, ink: 'text-blue-700', percent }
+}
+
+function PlanBlocks({ done, plan, label }: { done: number; plan: number; label: string }) {
+  if (plan <= 0) {
+    return null
+  }
+  const filled = Math.min(done, plan)
+  const remaining = Math.max(plan - done, 0)
+  const extra = Math.max(done - plan, 0)
+  return (
+    <div role="img" aria-label={`${done} of ${plan} ${label} done`} className="flex flex-wrap items-center gap-1">
+      {Array.from({ length: filled }, (_, index) => (
+        <span key={`done-${index}`} className="h-7 w-4 rounded-[3px] bg-[#111827]" />
+      ))}
+      {Array.from({ length: remaining }, (_, index) => (
+        <span key={`left-${index}`} className="box-border h-7 w-4 rounded-[3px] border-[1.5px] border-[#9ca3af]" />
+      ))}
+      {extra > 0 ? <span className="mx-1 h-10 w-0.5 bg-[#111827]" /> : null}
+      {Array.from({ length: extra }, (_, index) => (
+        <span key={`extra-${index}`} className="h-7 w-4 rounded-[3px] bg-[#2563eb]" />
+      ))}
+    </div>
+  )
+}
+
+function DeliverableRow({ label, count, limit }: { label: string; count: number; limit: number }) {
+  const mark = planCopy(count, limit)
+  return (
+    <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-4 sm:flex-row sm:items-center sm:gap-5 sm:px-6">
+      <div className="flex items-baseline gap-3 sm:w-40 sm:shrink-0">
+        <Typography variant="body2" className="w-16 shrink-0 font-medium text-slate-900">
+          {label}
+        </Typography>
+        <Typography className="tabular-nums tracking-tight">
+          <span className="text-[28px] font-semibold text-slate-900">{count}</span>
+          {limit > 0 ? <span className="text-[17px] text-slate-500">/{limit}</span> : null}
+        </Typography>
+      </div>
+      <div className="min-w-0 flex-1">
+        <PlanBlocks done={count} plan={limit} label={label.toLowerCase()} />
+      </div>
+      <div className="sm:w-28 sm:shrink-0 sm:text-right">
+        <Typography variant="body2" className={`font-semibold ${mark.ink}`}>
+          {mark.text}
+        </Typography>
+        <Typography variant="body2" className="tabular-nums text-slate-500">
+          {mark.percent}
+        </Typography>
+      </div>
+    </div>
+  )
+}
+
+function platformChips(post: CustomerPost) {
+  return platforms
+    .filter((item) => post[item.key])
+    .map((item) => (
+      <span key={item.key} className="rounded-full border border-slate-200 px-2 py-0.5 text-xs text-slate-700">
+        {item.label}
+      </span>
+    ))
 }
 
 export function CustomerPosts({
@@ -58,7 +138,10 @@ export function CustomerPosts({
   const postsQuery = useCustomerPosts(customerId, month)
   const createPost = useCreateCustomerPost(customerId)
   const deletePost = useDeleteCustomerPost(customerId)
+  const isMobile = useIsMobile()
   const selected = platforms.filter((item) => draft[item.key]).map((item) => item.key)
+  const monthLabel = dayjs(`${month}-01`).format('MMMM')
+  const postCount = postsQuery.data?.items.length ?? 0
 
   function setPlatforms(next: Platform[]) {
     setDraft((current) => ({
@@ -113,26 +196,29 @@ export function CustomerPosts({
   }
 
   return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <section className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         {showTitle ? <Typography variant="body1">Posted this month</Typography> : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <MonthPicker month={month} onChange={setMonth} />
-          {canWrite ? (
-            <Button
-              variant="contained"
-              className="w-full sm:w-auto"
-              onClick={() => {
-                setDraft(emptyDraft(month))
-                setAdding((open) => !open)
-                setFormError(null)
-                createPost.reset()
-              }}
-            >
-              {adding ? 'Close' : 'Add post'}
-            </Button>
-          ) : null}
-        </div>
+        <MonthPicker month={month} onChange={setMonth} />
+        {postsQuery.isSuccess ? (
+          <Typography variant="body2" color="text.secondary">
+            {postCount === 1 ? '1 post this month' : `${postCount} posts this month`}
+          </Typography>
+        ) : null}
+        {canWrite ? (
+          <Button
+            variant="contained"
+            className="w-full sm:ml-auto sm:w-auto"
+            onClick={() => {
+              setDraft(emptyDraft(month))
+              setAdding((open) => !open)
+              setFormError(null)
+              createPost.reset()
+            }}
+          >
+            {adding ? 'Close' : 'Add post'}
+          </Button>
+        ) : null}
       </div>
       {postsQuery.isPending ? (
         <div className="flex justify-center p-8">
@@ -142,15 +228,30 @@ export function CustomerPosts({
       {postsQuery.isError ? <Alert severity="error">{postsQuery.error.message}</Alert> : null}
       {postsQuery.isSuccess ? (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <SummaryCard label="Videos" value={postsQuery.data.videos} limit={videoLimit} />
-            <SummaryCard label="Posters" value={postsQuery.data.posters} limit={posterLimit} />
-            <SummaryCard label="Instagram" value={postsQuery.data.instagram} />
-            <SummaryCard label="Facebook" value={postsQuery.data.facebook} />
-            <SummaryCard label="YouTube" value={postsQuery.data.youtube} />
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <section aria-label="Deliverables this month" className="min-w-0 flex-1 rounded-[10px] border border-slate-200 bg-white">
+              <div className="flex flex-col gap-1 px-4 py-4 sm:flex-row sm:items-baseline sm:justify-between sm:px-6">
+                <Typography className="text-[15px] font-semibold text-slate-900">Deliverables</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Done against {monthLabel} plan
+                </Typography>
+              </div>
+              <DeliverableRow label="Videos" count={postsQuery.data.videos} limit={videoLimit} />
+              <DeliverableRow label="Posters" count={postsQuery.data.posters} limit={posterLimit} />
+            </section>
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 lg:w-72 lg:shrink-0">
+              <Typography variant="body2" className="font-medium text-slate-600">
+                Published by platform
+              </Typography>
+              <div className="grid grid-cols-3 gap-3">
+                <PlatformStat label="Instagram" value={postsQuery.data.instagram} dot="bg-fuchsia-600" />
+                <PlatformStat label="Facebook" value={postsQuery.data.facebook} dot="bg-blue-700" />
+                <PlatformStat label="YouTube" value={postsQuery.data.youtube} dot="bg-red-600" />
+              </div>
+            </div>
           </div>
           {adding ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
               {formError ? <Alert severity="error">{formError}</Alert> : null}
               {createPost.isError ? <Alert severity="error">{createPost.error.message}</Alert> : null}
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -234,28 +335,39 @@ export function CustomerPosts({
             <Typography variant="body2" color="text.secondary">
               Nothing posted this month
             </Typography>
-          ) : (
+          ) : isMobile ? (
             <ul className="m-0 flex list-none flex-col gap-3 p-0">
               {postsQuery.data.items.map((post) => (
-                <li key={post.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                <li key={post.id} className="rounded-xl border border-slate-200 bg-white p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <Typography variant="body1" className="break-words">
+                      <Typography variant="body1" className="break-words font-semibold">
                         {post.description}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {post.kind === 'video' ? 'Video' : 'Poster'} · {dayjs(post.posted_on).format('D MMM')} ·{' '}
-                        {platformLabels(post)}
                       </Typography>
                       {post.kind === 'video' ? (
                         <Typography variant="body2" color="text.secondary">
-                          {formatDuration(post.duration_seconds)}
+                          Duration {formatDuration(post.duration_seconds)}
                         </Typography>
                       ) : null}
+                      <div className="mt-2 flex flex-wrap items-center gap-2">
+                        <span
+                          className={
+                            post.kind === 'poster'
+                              ? 'rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700'
+                              : 'rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-700'
+                          }
+                        >
+                          {post.kind === 'video' ? 'Video' : 'Poster'}
+                        </span>
+                        <Typography variant="body2" color="text.secondary">
+                          {dayjs(post.posted_on).format('D MMM')}
+                        </Typography>
+                      </div>
+                      <div className="mt-2 flex flex-wrap gap-1.5">{platformChips(post)}</div>
                     </div>
                     {canWrite ? (
                       <IconButton
-                        aria-label="Remove post"
+                        aria-label="Delete post"
                         disabled={deletePost.isPending}
                         onClick={() => deletePost.mutate(post.id)}
                       >
@@ -266,6 +378,64 @@ export function CustomerPosts({
                 </li>
               ))}
             </ul>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <Table>
+                <TableHead>
+                  <TableRow className="bg-slate-50">
+                    <TableCell className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Post</TableCell>
+                    <TableCell className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Type</TableCell>
+                    <TableCell className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Date</TableCell>
+                    <TableCell className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Platforms</TableCell>
+                    <TableCell align="right" className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                      Actions
+                    </TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {postsQuery.data.items.map((post) => (
+                    <TableRow key={post.id} hover>
+                      <TableCell>
+                        <Typography variant="body2" className="font-semibold">
+                          {post.description}
+                        </Typography>
+                        {post.kind === 'video' ? (
+                          <Typography variant="body2" color="text.secondary">
+                            Duration {formatDuration(post.duration_seconds)}
+                          </Typography>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <span
+                          className={
+                            post.kind === 'poster'
+                              ? 'rounded-md bg-violet-50 px-2 py-0.5 text-xs font-semibold text-violet-700'
+                              : 'rounded-md bg-cyan-50 px-2 py-0.5 text-xs font-semibold text-cyan-700'
+                          }
+                        >
+                          {post.kind === 'video' ? 'Video' : 'Poster'}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-slate-600">{dayjs(post.posted_on).format('D MMM')}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1.5">{platformChips(post)}</div>
+                      </TableCell>
+                      <TableCell align="right">
+                        {canWrite ? (
+                          <IconButton
+                            aria-label="Delete post"
+                            disabled={deletePost.isPending}
+                            onClick={() => deletePost.mutate(post.id)}
+                          >
+                            <DeleteOutlinedIcon />
+                          </IconButton>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </>
       ) : null}
@@ -273,34 +443,14 @@ export function CustomerPosts({
   )
 }
 
-function limitMark(count: number, limit: number): { text: string; ink: string } {
-  const gap = count - limit
-  if (gap === 0) return { text: 'On target', ink: 'text-emerald-700' }
-  if (gap < 0) {
-    const short = -gap
-    return { text: short === 1 ? '1 short' : `${short} short`, ink: 'text-amber-700' }
-  }
-  return { text: gap === 1 ? '1 over' : `${gap} over`, ink: 'text-red-700' }
-}
-
-function SummaryCard({ label, value, limit }: { label: string; value: number; limit?: number }) {
-  const mark = limit === undefined ? null : limitMark(value, limit)
+function PlatformStat({ label, value, dot }: { label: string; value: number; dot: string }) {
   return (
-    <Card variant="outlined" className="border-slate-200 shadow-none">
-      <div className="flex flex-col gap-1 p-3 sm:p-4">
-        <Typography variant="body2" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="body1">
-          {value}
-          {limit === undefined ? null : <span className="text-slate-500"> / {limit}</span>}
-        </Typography>
-        {mark ? (
-          <Typography variant="body2" className={mark.ink}>
-            {mark.text}
-          </Typography>
-        ) : null}
-      </div>
-    </Card>
+    <div className="flex flex-col gap-1">
+      <Typography className="text-2xl font-bold">{value}</Typography>
+      <Typography variant="body2" className="flex items-center gap-1.5 text-slate-600">
+        <span className={`h-2 w-2 rounded-full ${dot}`} />
+        {label}
+      </Typography>
+    </div>
   )
 }

@@ -1,12 +1,20 @@
 import { useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
-import Card from '@mui/material/Card'
 import CircularProgress from '@mui/material/CircularProgress'
 import IconButton from '@mui/material/IconButton'
 import MenuItem from '@mui/material/MenuItem'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
+import ToggleButton from '@mui/material/ToggleButton'
+import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
+import AddIcon from '@mui/icons-material/Add'
 import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined'
 import { DatePicker } from '@mui/x-date-pickers/DatePicker'
@@ -20,11 +28,14 @@ import {
   paymentModeLabel,
   paymentModes,
   rupeesToPaise,
+  type MoneyCustomerTotal,
   type MoneyEntry,
   type MoneyEntryInput,
   type MoneyKind,
+  type MoneyReport,
 } from '@/features/money/moneyApi'
 import { useCreateMoney, useDeleteMoney, useMoney, useUpdateMoney } from '@/features/money/useMoney'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { dayjs } from '@/utils/dayjs'
 
 type Draft = {
@@ -37,6 +48,8 @@ type Draft = {
   description: string
   party: string
 }
+
+type EntryFilter = 'all' | 'income' | 'expense'
 
 const openKinds: MoneyKind[] = ['purchase', 'client', 'income']
 const customerKinds: MoneyKind[] = ['client', 'income']
@@ -69,16 +82,51 @@ function draftFromEntry(entry: MoneyEntry): Draft {
   }
 }
 
+function splitRupees(paise: number): { whole: string; fraction: string } {
+  const formatted = formatRupees(paise)
+  const match = formatted.match(/^(.*)(\.\d{2})$/)
+  if (!match) return { whole: formatted, fraction: '' }
+  return { whole: match[1], fraction: match[2] }
+}
+
+function RupeeAmount({
+  paise,
+  className,
+  size = 'lg',
+}: {
+  paise: number
+  className?: string
+  size?: 'lg' | 'md'
+}) {
+  const parts = splitRupees(paise)
+  return (
+    <span className={`tabular-nums tracking-tight ${size === 'lg' ? 'text-[30px] font-semibold' : 'text-sm font-semibold'} ${className ?? ''}`}>
+      {parts.whole}
+      {parts.fraction ? <span className={size === 'lg' ? 'text-lg text-slate-500' : 'text-slate-500'}>{parts.fraction}</span> : null}
+    </span>
+  )
+}
+
+function incomeNote(items: MoneyEntry[]): string {
+  const payments = items.filter((item) => item.kind === 'income')
+  const customers = new Set(payments.map((item) => item.customer_id).filter((id): id is string => Boolean(id)))
+  const paymentWord = payments.length === 1 ? 'payment' : 'payments'
+  const customerWord = customers.size === 1 ? 'customer' : 'customers'
+  return `${payments.length} ${paymentWord} from ${customers.size} ${customerWord}`
+}
+
 export function MoneySection({
   canWrite,
   customerId = '',
   spendLimit,
   showTitle = true,
+  pageHeader = false,
 }: {
   canWrite: boolean
   customerId?: string
   spendLimit?: number
   showTitle?: boolean
+  pageHeader?: boolean
 }) {
   const locked = customerId !== ''
   const currentMonth = dayjs().format('YYYY-MM')
@@ -87,6 +135,7 @@ export function MoneySection({
   const [editingId, setEditingId] = useState<string | null>(null)
   const [draft, setDraft] = useState<Draft>(() => emptyDraft(currentMonth, customerId))
   const [formError, setFormError] = useState<string | null>(null)
+  const [filter, setFilter] = useState<EntryFilter>('all')
   const report = useMoney(month, customerId)
   const customers = useCustomers({ limit: 100, offset: 0, sort: 'company_name', order: 'asc' })
   const createMoney = useCreateMoney()
@@ -94,6 +143,8 @@ export function MoneySection({
   const deleteMoney = useDeleteMoney()
   const pending = createMoney.isPending || updateMoney.isPending
   const kinds = locked ? customerKinds : openKinds
+  const isMobile = useIsMobile()
+  const monthLabel = dayjs(`${month}-01`).format('MMMM')
 
   function openNew() {
     setEditingId(null)
@@ -169,23 +220,64 @@ export function MoneySection({
   const customerChoices = customers.data?.items ?? []
   const knownCustomer = customerChoices.some((item) => item.id === draft.customer_id)
   const editingEntry = report.data?.items.find((item) => item.id === editingId)
+  const visibleItems =
+    report.data?.items.filter((entry) => {
+      if (filter === 'income') return entry.kind === 'income'
+      if (filter === 'expense') return entry.kind !== 'income'
+      return true
+    }) ?? []
 
   return (
-    <section className="flex flex-col gap-3">
-      {locked ? null : report.isSuccess ? <OverallStrip report={report.data.overall} /> : null}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {showTitle ? (
-          <Typography variant="body1">{locked ? 'Payments this month' : 'This month'}</Typography>
-        ) : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <MonthPicker month={month} onChange={setMonth} />
-          {canWrite ? (
-            <Button variant="contained" className="w-full sm:w-auto" onClick={adding ? () => setAdding(false) : openNew}>
-              {adding ? 'Close' : 'Add entry'}
-            </Button>
-          ) : null}
+    <section className="flex flex-col gap-5">
+      {pageHeader ? (
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
+          <div className="min-w-0 flex-1">
+            <Typography variant="h5" className="font-semibold tracking-tight text-slate-900">
+              Money
+            </Typography>
+            {report.isSuccess ? (
+              <Typography variant="body2" className="mt-1 text-slate-500">
+                All time:{' '}
+                <span className="tabular-nums text-slate-900">{formatRupees(report.data.overall.income)}</span> in ·{' '}
+                <span className="tabular-nums text-slate-900">{formatRupees(report.data.overall.expense)}</span> out ·{' '}
+                <span className="font-semibold tabular-nums text-slate-900">{formatRupees(report.data.overall.balance)}</span>{' '}
+                balance
+              </Typography>
+            ) : (
+              <Typography variant="body2" className="mt-1 text-slate-500">
+                All time totals
+              </Typography>
+            )}
+          </div>
+          <div className="flex w-full flex-col gap-2 sm:flex-row sm:items-center lg:w-auto">
+            <MonthPicker month={month} onChange={setMonth} />
+            {canWrite ? (
+              <Button
+                variant="contained"
+                startIcon={adding ? undefined : <AddIcon />}
+                className="w-full sm:w-auto"
+                onClick={adding ? () => setAdding(false) : openNew}
+              >
+                {adding ? 'Close' : 'Add entry'}
+              </Button>
+            ) : null}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          {showTitle ? (
+            <Typography variant="body1">{locked ? 'Payments this month' : 'This month'}</Typography>
+          ) : null}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <MonthPicker month={month} onChange={setMonth} />
+            {canWrite ? (
+              <Button variant="contained" className="w-full sm:w-auto" onClick={adding ? () => setAdding(false) : openNew}>
+                {adding ? 'Close' : 'Add entry'}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
       {report.isPending ? (
         <div className="flex justify-center p-8">
           <CircularProgress />
@@ -194,45 +286,23 @@ export function MoneySection({
       {report.isError ? <Alert severity="error">{report.error.message}</Alert> : null}
       {report.isSuccess ? (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-            {locked ? (
-              <>
-                <SummaryCard label="Income" value={formatRupees(report.data.month_totals.income)} />
-                <LimitCard
-                  spentPaise={report.data.client_expenses}
-                  limitRupees={spendLimit ?? report.data.spend_limit ?? 0}
-                />
-                <SummaryCard label="Balance" value={formatRupees(report.data.month_totals.balance)} />
-              </>
-            ) : (
-              <>
-                <SummaryCard label="Income" value={formatRupees(report.data.month_totals.income)} />
-                <SummaryCard label="Expense" value={formatRupees(report.data.month_totals.expense)} />
-                <SummaryCard label="Balance" value={formatRupees(report.data.month_totals.balance)} />
-                <SummaryCard label="Purchases" value={formatRupees(report.data.purchases)} />
-                <SummaryCard label="Client expenses" value={formatRupees(report.data.client_expenses)} />
-              </>
-            )}
-          </div>
-          {locked || report.data.by_customer.length === 0 ? null : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {report.data.by_customer.map((row) => (
-                <Card key={row.customer_id} variant="outlined" className="border-slate-200 shadow-none">
-                  <div className="flex flex-col gap-1 p-3 sm:p-4">
-                    <Typography className="font-medium">{row.company_name}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Income {formatRupees(row.income)}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      Expense {formatRupees(row.expense)}
-                    </Typography>
-                  </div>
-                </Card>
-              ))}
+          {locked ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <SummaryCard label="Income" value={formatRupees(report.data.month_totals.income)} />
+              <LimitCard
+                spentPaise={report.data.client_expenses}
+                limitRupees={spendLimit ?? report.data.spend_limit ?? 0}
+              />
+              <SummaryCard label="Balance" value={formatRupees(report.data.month_totals.balance)} />
             </div>
+          ) : (
+            <MonthTotals report={report.data} items={report.data.items} />
+          )}
+          {locked || report.data.by_customer.length === 0 ? null : (
+            <CustomerTotals rows={report.data.by_customer} monthIncome={report.data.month_totals.income} monthLabel={monthLabel} isMobile={isMobile} />
           )}
           {adding ? (
-            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-col gap-3 rounded-[10px] border border-slate-200 bg-white p-4">
               {formError ? <Alert severity="error">{formError}</Alert> : null}
               {createMoney.isError ? <Alert severity="error">{createMoney.error.message}</Alert> : null}
               {updateMoney.isError ? <Alert severity="error">{updateMoney.error.message}</Alert> : null}
@@ -342,83 +412,323 @@ export function MoneySection({
             </div>
           ) : null}
           {deleteMoney.isError ? <Alert severity="error">{deleteMoney.error.message}</Alert> : null}
-          {report.data.items.length === 0 ? (
-            <Typography variant="body2" color="text.secondary">
-              Nothing recorded this month
-            </Typography>
-          ) : (
-            <ul className="m-0 flex list-none flex-col gap-3 p-0">
-              {report.data.items.map((entry) => (
-                <li key={entry.id} className="rounded-lg border border-slate-200 bg-white p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <Typography variant="body1" className="break-words">
-                        {entry.description}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {kindLabel(entry.kind)} · {entry.customer_name ?? 'mdusofttech'} ·{' '}
-                        {paymentModeLabel(entry.payment_mode)} · {dayjs(entry.spent_on).format('D MMM')}
-                      </Typography>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end">
-                      <Typography
-                        variant="body1"
-                        className={`whitespace-nowrap ${entry.kind === 'income' ? 'text-emerald-700' : ''}`}
-                      >
-                        {entry.kind === 'income' ? '+' : ''}
-                        {formatRupees(entry.amount_paise)}
-                      </Typography>
-                      {canWrite ? (
-                        <div className="flex">
-                          <IconButton aria-label="Edit entry" onClick={() => openEdit(entry)}>
-                            <EditOutlinedIcon />
-                          </IconButton>
-                          <IconButton
-                            aria-label="Remove entry"
-                            disabled={deleteMoney.isPending}
-                            onClick={() => deleteMoney.mutate(entry.id)}
-                          >
-                            <DeleteOutlinedIcon />
-                          </IconButton>
-                        </div>
-                      ) : null}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+          <EntriesPanel
+            items={visibleItems}
+            emptyMonth={report.data.items.length === 0}
+            filter={filter}
+            onFilter={setFilter}
+            canWrite={canWrite}
+            isMobile={isMobile}
+            deleting={deleteMoney.isPending}
+            onEdit={openEdit}
+            onDelete={(id) => deleteMoney.mutate(id)}
+          />
         </>
       ) : null}
     </section>
   )
 }
 
-function OverallStrip({ report }: { report: { income: number; expense: number; balance: number } }) {
+function MonthTotals({ report, items }: { report: MoneyReport; items: MoneyEntry[] }) {
+  const monthLabel = dayjs(`${report.month}-01`).format('MMMM')
   return (
-    <div className="rounded-lg border border-slate-200 bg-white p-4">
-      <Typography variant="body2" color="text.secondary">
-        Overall
-      </Typography>
-      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <Typography>Income {formatRupees(report.income)}</Typography>
-        <Typography>Expense {formatRupees(report.expense)}</Typography>
-        <Typography>Balance {formatRupees(report.balance)}</Typography>
+    <section aria-label={`${monthLabel} totals`} className="flex flex-col overflow-hidden rounded-[10px] border border-slate-200 bg-white sm:flex-row">
+      <div className="flex flex-1 flex-col gap-1.5 px-5 py-5 sm:px-6">
+        <Typography variant="body2" className="text-slate-500">
+          Income
+        </Typography>
+        <RupeeAmount paise={report.month_totals.income} />
+        <Typography variant="body2" className="text-xs text-slate-500">
+          {incomeNote(items)}
+        </Typography>
       </div>
+      <div className="flex flex-1 flex-col gap-1.5 border-t border-slate-100 px-5 py-5 sm:border-t-0 sm:border-l sm:px-6">
+        <Typography variant="body2" className="text-slate-500">
+          Expense
+        </Typography>
+        <RupeeAmount paise={report.month_totals.expense} />
+        <Typography variant="body2" className="text-xs tabular-nums text-slate-500">
+          Purchases {formatRupees(report.purchases)} · Client expenses {formatRupees(report.client_expenses)}
+        </Typography>
+      </div>
+      <div className="flex flex-1 flex-col gap-1.5 border-t border-slate-100 bg-[#fafafb] px-5 py-5 sm:border-t-0 sm:border-l sm:px-6">
+        <Typography variant="body2" className="text-slate-500">
+          Balance
+        </Typography>
+        <RupeeAmount paise={report.month_totals.balance} className={report.month_totals.balance >= 0 ? 'text-emerald-700' : 'text-red-700'} />
+        <Typography variant="body2" className="text-xs text-slate-500">
+          Income minus expense
+        </Typography>
+      </div>
+    </section>
+  )
+}
+
+function sharePercent(income: number, monthIncome: number): number {
+  if (monthIncome <= 0) return 0
+  return Math.round((income / monthIncome) * 100)
+}
+
+function ShareBar({ percent }: { percent: number }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div aria-hidden="true" className="h-2 min-w-0 flex-1 rounded-sm bg-slate-100">
+        <div className="h-2 rounded-sm bg-slate-900" style={{ width: `${Math.min(percent, 100)}%` }} />
+      </div>
+      <span className="w-9 shrink-0 text-[13px] tabular-nums text-slate-600">{percent}%</span>
     </div>
+  )
+}
+
+function CustomerTotals({
+  rows,
+  monthIncome,
+  monthLabel,
+  isMobile,
+}: {
+  rows: MoneyCustomerTotal[]
+  monthIncome: number
+  monthLabel: string
+  isMobile: boolean
+}) {
+  return (
+    <section className="overflow-hidden rounded-[10px] border border-slate-200 bg-white">
+      <div className="flex items-baseline justify-between px-4 py-4 sm:px-6">
+        <Typography className="text-[15px] font-semibold text-slate-900">By customer</Typography>
+        <Typography variant="body2" className="text-slate-500">
+          {monthLabel}
+        </Typography>
+      </div>
+      {isMobile ? (
+        <ul className="m-0 flex list-none flex-col gap-3 border-t border-slate-100 p-4">
+          {rows.map((row) => {
+            const percent = sharePercent(row.income, monthIncome)
+            return (
+              <li key={row.customer_id} className="rounded-lg border border-slate-100 p-3">
+                <RouterLink to={`/customers/${row.customer_id}`} className="font-medium text-slate-900 no-underline hover:underline">
+                  {row.company_name}
+                </RouterLink>
+                <div className="mt-2">
+                  <ShareBar percent={percent} />
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                  <div>
+                    <Typography variant="body2" className="text-slate-500">
+                      Income
+                    </Typography>
+                    <Typography className="tabular-nums">{formatRupees(row.income)}</Typography>
+                  </div>
+                  <div>
+                    <Typography variant="body2" className="text-slate-500">
+                      Expense
+                    </Typography>
+                    <Typography className="tabular-nums text-slate-500">{formatRupees(row.expense)}</Typography>
+                  </div>
+                  <div>
+                    <Typography variant="body2" className="text-slate-500">
+                      Net
+                    </Typography>
+                    <Typography className="font-semibold tabular-nums">{formatRupees(row.income - row.expense)}</Typography>
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      ) : (
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Customer</TableCell>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Share of income</TableCell>
+              <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                Income
+              </TableCell>
+              <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                Expense
+              </TableCell>
+              <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                Net
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {rows.map((row) => (
+              <TableRow key={row.customer_id}>
+                <TableCell>
+                  <RouterLink to={`/customers/${row.customer_id}`} className="font-medium text-slate-900 no-underline hover:underline">
+                    {row.company_name}
+                  </RouterLink>
+                </TableCell>
+                <TableCell>
+                  <ShareBar percent={sharePercent(row.income, monthIncome)} />
+                </TableCell>
+                <TableCell align="right" className="tabular-nums">
+                  {formatRupees(row.income)}
+                </TableCell>
+                <TableCell align="right" className="tabular-nums text-slate-500">
+                  {formatRupees(row.expense)}
+                </TableCell>
+                <TableCell align="right" className="font-semibold tabular-nums">
+                  {formatRupees(row.income - row.expense)}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
+  )
+}
+
+function EntriesPanel({
+  items,
+  emptyMonth,
+  filter,
+  onFilter,
+  canWrite,
+  isMobile,
+  deleting,
+  onEdit,
+  onDelete,
+}: {
+  items: MoneyEntry[]
+  emptyMonth: boolean
+  filter: EntryFilter
+  onFilter: (filter: EntryFilter) => void
+  canWrite: boolean
+  isMobile: boolean
+  deleting: boolean
+  onEdit: (entry: MoneyEntry) => void
+  onDelete: (id: string) => void
+}) {
+  return (
+    <section className="overflow-hidden rounded-[10px] border border-slate-200 bg-white">
+      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-6">
+        <Typography className="text-[15px] font-semibold text-slate-900">Entries</Typography>
+        <ToggleButtonGroup
+          exclusive
+          size="small"
+          value={filter}
+          aria-label="Filter entries"
+          onChange={(_, value: EntryFilter | null) => {
+            if (value) onFilter(value)
+          }}
+          className="w-full sm:ml-auto sm:w-auto"
+        >
+          <ToggleButton value="all" className="flex-1">
+            All
+          </ToggleButton>
+          <ToggleButton value="income" className="flex-1">
+            Income
+          </ToggleButton>
+          <ToggleButton value="expense" className="flex-1">
+            Expense
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </div>
+      {emptyMonth ? (
+        <Typography variant="body2" color="text.secondary" className="border-t border-slate-100 px-4 py-6 sm:px-6">
+          Nothing recorded this month
+        </Typography>
+      ) : items.length === 0 ? (
+        <Typography variant="body2" color="text.secondary" className="border-t border-slate-100 px-4 py-6 sm:px-6">
+          No matching entries
+        </Typography>
+      ) : isMobile ? (
+        <ul className="m-0 flex list-none flex-col gap-3 border-t border-slate-100 p-4">
+          {items.map((entry) => (
+            <li key={entry.id} className="rounded-lg border border-slate-100 p-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <Typography className="break-words font-medium">{entry.description}</Typography>
+                  <Typography variant="body2" className="text-slate-500">
+                    {kindLabel(entry.kind)}
+                  </Typography>
+                  <Typography variant="body2" className="mt-1 text-slate-600">
+                    {dayjs(entry.spent_on).format('D MMM')} · {entry.customer_name ?? 'mdusofttech'} ·{' '}
+                    {paymentModeLabel(entry.payment_mode)}
+                  </Typography>
+                </div>
+                <Typography className={`shrink-0 font-semibold tabular-nums ${entry.kind === 'income' ? 'text-emerald-700' : 'text-slate-900'}`}>
+                  {entry.kind === 'income' ? '+' : ''}
+                  {formatRupees(entry.amount_paise)}
+                </Typography>
+              </div>
+              {canWrite ? (
+                <div className="mt-1 flex justify-end">
+                  <IconButton aria-label="Edit entry" onClick={() => onEdit(entry)}>
+                    <EditOutlinedIcon />
+                  </IconButton>
+                  <IconButton aria-label="Delete entry" disabled={deleting} onClick={() => onDelete(entry.id)}>
+                    <DeleteOutlinedIcon />
+                  </IconButton>
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Table>
+          <TableHead>
+            <TableRow>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Date</TableCell>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Description</TableCell>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Customer</TableCell>
+              <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Method</TableCell>
+              <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                Amount
+              </TableCell>
+              <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                <span className="sr-only">Actions</span>
+              </TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {items.map((entry) => (
+              <TableRow key={entry.id}>
+                <TableCell className="tabular-nums text-slate-600">{dayjs(entry.spent_on).format('D MMM')}</TableCell>
+                <TableCell>
+                  <Typography className="font-medium">{entry.description}</Typography>
+                  <Typography variant="body2" className="text-slate-500">
+                    {kindLabel(entry.kind)}
+                  </Typography>
+                </TableCell>
+                <TableCell className="text-slate-700">{entry.customer_name ?? 'mdusofttech'}</TableCell>
+                <TableCell className="text-slate-700">{paymentModeLabel(entry.payment_mode)}</TableCell>
+                <TableCell align="right" className={`font-semibold tabular-nums ${entry.kind === 'income' ? 'text-emerald-700' : ''}`}>
+                  {entry.kind === 'income' ? '+' : ''}
+                  {formatRupees(entry.amount_paise)}
+                </TableCell>
+                <TableCell align="right">
+                  {canWrite ? (
+                    <div className="flex justify-end">
+                      <IconButton aria-label="Edit entry" onClick={() => onEdit(entry)}>
+                        <EditOutlinedIcon />
+                      </IconButton>
+                      <IconButton aria-label="Delete entry" disabled={deleting} onClick={() => onDelete(entry.id)}>
+                        <DeleteOutlinedIcon />
+                      </IconButton>
+                    </div>
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </section>
   )
 }
 
 function SummaryCard({ label, value }: { label: string; value: string }) {
   return (
-    <Card variant="outlined" className="border-slate-200 shadow-none">
-      <div className="flex flex-col gap-1 p-3 sm:p-4">
-        <Typography variant="body2" color="text.secondary">
-          {label}
-        </Typography>
-        <Typography variant="body1">{value}</Typography>
-      </div>
-    </Card>
+    <div className="rounded-[10px] border border-slate-200 bg-white p-4">
+      <Typography variant="body2" className="text-slate-500">
+        {label}
+      </Typography>
+      <Typography className="mt-1 text-lg font-semibold tabular-nums">{value}</Typography>
+    </div>
   )
 }
 
@@ -432,19 +742,17 @@ function LimitCard({ spentPaise, limitRupees }: { spentPaise: number; limitRupee
         ? { text: `${formatRupees(-gap)} short`, ink: 'text-amber-700' }
         : { text: `${formatRupees(gap)} over`, ink: 'text-red-700' }
   return (
-    <Card variant="outlined" className="border-slate-200 shadow-none">
-      <div className="flex flex-col gap-1 p-3 sm:p-4">
-        <Typography variant="body2" color="text.secondary">
-          Client expense
-        </Typography>
-        <Typography variant="body1">
-          {formatRupees(spentPaise)}
-          <span className="text-slate-500"> / {formatRupees(limitPaise)}</span>
-        </Typography>
-        <Typography variant="body2" className={tone.ink}>
-          {tone.text}
-        </Typography>
-      </div>
-    </Card>
+    <div className="rounded-[10px] border border-slate-200 bg-white p-4">
+      <Typography variant="body2" className="text-slate-500">
+        Client expense
+      </Typography>
+      <Typography className="mt-1 text-lg font-semibold tabular-nums">
+        {formatRupees(spentPaise)}
+        <span className="text-slate-500"> / {formatRupees(limitPaise)}</span>
+      </Typography>
+      <Typography variant="body2" className={tone.ink}>
+        {tone.text}
+      </Typography>
+    </div>
   )
 }

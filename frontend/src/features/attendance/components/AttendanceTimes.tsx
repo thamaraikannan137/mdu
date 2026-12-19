@@ -1,6 +1,6 @@
 import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
-import DeleteOutlinedIcon from '@mui/icons-material/DeleteOutlined'
+import CloseIcon from '@mui/icons-material/Close'
 import { TimePicker } from '@mui/x-date-pickers/TimePicker'
 import type { DraftSpan } from '@/features/attendance/attendanceFormat'
 import { dayjs } from '@/utils/dayjs'
@@ -25,37 +25,49 @@ export function AttendanceTimes({ spans, onChange }: AttendanceTimesProps) {
     <div className="flex flex-col gap-2">
       {spans.map((span, index) => (
         <div key={index} className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <TimePicker
-            label="In"
-            ampm
-            format="hh:mm A"
-            value={parseTime(span.in_time)}
-            onChange={(value) => update(index, 'in_time', value ? value.format('HH:mm') : '')}
-            slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            className="w-full sm:w-44"
-          />
+          <div className="w-full sm:w-36">
+            <TimePicker
+              ampm
+              format="hh:mm A"
+              value={parseTime(span.in_time)}
+              onChange={(value) => update(index, 'in_time', value ? value.format('HH:mm') : '')}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  slotProps: { htmlInput: { 'aria-label': 'In time', placeholder: 'In' } },
+                },
+              }}
+            />
+          </div>
           <span className="hidden text-slate-400 sm:inline">–</span>
-          <TimePicker
-            label="Out"
-            ampm
-            format="hh:mm A"
-            value={parseTime(span.out_time)}
-            onChange={(value) => update(index, 'out_time', value ? value.format('HH:mm') : '')}
-            slotProps={{ textField: { size: 'small', fullWidth: true } }}
-            className="w-full sm:w-44"
-          />
+          <div className="w-full sm:w-36">
+            <TimePicker
+              ampm
+              format="hh:mm A"
+              value={parseTime(span.out_time)}
+              onChange={(value) => update(index, 'out_time', value ? value.format('HH:mm') : '')}
+              slotProps={{
+                textField: {
+                  size: 'small',
+                  fullWidth: true,
+                  slotProps: { htmlInput: { 'aria-label': 'Out time', placeholder: 'Out' } },
+                },
+              }}
+            />
+          </div>
           <IconButton
-            aria-label="Remove time"
+            aria-label="Remove session"
             className="self-end sm:self-center"
             onClick={() => onChange(spans.filter((_, spanIndex) => spanIndex !== index))}
           >
-            <DeleteOutlinedIcon />
+            <CloseIcon fontSize="small" />
           </IconButton>
         </div>
       ))}
       <div>
-        <Button variant="text" onClick={() => onChange([...spans, { in_time: '', out_time: '' }])}>
-          Add time
+        <Button variant="text" className="px-0" onClick={() => onChange([...spans, { in_time: '', out_time: '' }])}>
+          + Add session
         </Button>
       </div>
     </div>

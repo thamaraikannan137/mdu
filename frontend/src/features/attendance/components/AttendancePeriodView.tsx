@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import Alert from '@mui/material/Alert'
-import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
@@ -10,9 +11,13 @@ import TablePagination from '@mui/material/TablePagination'
 import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import SearchIcon from '@mui/icons-material/Search'
 import type { AttendanceRangeDay, AttendanceRangeItem, AttendanceStatus } from '@/features/attendance/attendanceApi'
-import { formatSpans } from '@/features/attendance/attendanceFormat'
+import { formatSpans, initials } from '@/features/attendance/attendanceFormat'
 import { useAttendanceRange } from '@/features/attendance/useAttendance'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { dayjs } from '@/utils/dayjs'
 import type { Dayjs } from 'dayjs'
 
@@ -74,6 +79,7 @@ export function AttendancePeriodView({ mode, onOpenDay }: AttendancePeriodViewPr
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(20)
+  const isMobile = useIsMobile()
   const days = periodDays(mode, cursor)
   const start = days[0]?.format('YYYY-MM-DD') ?? ''
   const end = days[days.length - 1]?.format('YYYY-MM-DD') ?? ''
@@ -97,36 +103,45 @@ export function AttendancePeriodView({ mode, onOpenDay }: AttendancePeriodViewPr
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Typography color="text.secondary">{periodLabel(mode, cursor)}</Typography>
-        <div className="flex gap-2">
-          <Button variant="outlined" className="flex-1 sm:flex-none" onClick={() => move(-1)}>
-            Previous
-          </Button>
-          <Button variant="outlined" className="flex-1 sm:flex-none" onClick={() => move(1)}>
-            Next
-          </Button>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex w-full items-center sm:w-auto">
+          <IconButton aria-label={mode === 'week' ? 'Previous week' : 'Previous month'} onClick={() => move(-1)}>
+            <ChevronLeftIcon />
+          </IconButton>
+          <Typography className="min-w-0 flex-1 text-center text-sm font-semibold text-slate-900 sm:min-w-44">
+            {periodLabel(mode, cursor)}
+          </Typography>
+          <IconButton aria-label={mode === 'week' ? 'Next week' : 'Next month'} onClick={() => move(1)}>
+            <ChevronRightIcon />
+          </IconButton>
         </div>
-      </div>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <TextField
-          label="Search"
           size="small"
           value={search}
-          placeholder="Employee name"
+          placeholder="Search employees"
           onChange={(event) => setSearch(event.target.value)}
-          className="w-full md:max-w-xs"
+          className="w-full lg:max-w-xs"
+          slotProps={{
+            htmlInput: { 'aria-label': 'Search employees' },
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            },
+          }}
         />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {legend.map((item) => (
-            <span key={item.tone} className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <span className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold ${tone[item.tone]}`}>
-                {item.tone === 'unmarked' ? '' : letter[item.tone]}
-              </span>
-              {item.label}
+      </div>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {legend.map((item) => (
+          <span key={item.tone} className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+            <span className={`inline-flex h-5 w-5 items-center justify-center rounded text-[11px] font-semibold ${tone[item.tone]}`}>
+              {item.tone === 'unmarked' ? '' : letter[item.tone]}
             </span>
-          ))}
-        </div>
+            {item.label}
+          </span>
+        ))}
       </div>
       {rangeQuery.isError ? <Alert severity="error">{rangeQuery.error.message}</Alert> : null}
       {!rangeReady && rangeQuery.isPending ? (
@@ -137,7 +152,28 @@ export function AttendancePeriodView({ mode, onOpenDay }: AttendancePeriodViewPr
       {rangeReady && people.length === 0 ? (
         <Typography color="text.secondary">{search.trim() ? 'No matching employees' : 'No employees yet'}</Typography>
       ) : null}
-      {rangeReady && people.length > 0 ? (
+      {rangeReady && people.length > 0 && isMobile ? (
+        <div className="flex flex-col gap-3">
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {rows.map((person) => (
+              <PeriodCard key={person.employee_id} person={person} days={days} onOpenDay={onOpenDay} />
+            ))}
+          </ul>
+          <TablePagination
+            component="div"
+            count={people.length}
+            page={safePage - 1}
+            rowsPerPage={pageSize}
+            onPageChange={(_, nextPage) => setPage(nextPage + 1)}
+            onRowsPerPageChange={(event) => {
+              setPageSize(Number(event.target.value))
+              setPage(1)
+            }}
+            rowsPerPageOptions={[10, 20, 50]}
+          />
+        </div>
+      ) : null}
+      {rangeReady && people.length > 0 && !isMobile ? (
         <RosterTable
           mode={mode}
           days={days}
@@ -154,6 +190,54 @@ export function AttendancePeriodView({ mode, onOpenDay }: AttendancePeriodViewPr
         />
       ) : null}
     </div>
+  )
+}
+
+function PeriodCard({
+  person,
+  days,
+  onOpenDay,
+}: {
+  person: AttendanceRangeItem
+  days: Dayjs[]
+  onOpenDay: (date: string) => void
+}) {
+  const today = dayjs().format('YYYY-MM-DD')
+  const byDate = new Map(person.days.map((day) => [day.work_date, day]))
+  return (
+    <li className="rounded-[10px] border border-slate-200 bg-white p-4">
+      <div className="mb-3 flex items-center gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">
+          {initials(person.employee_name)}
+        </span>
+        <Typography className="truncate font-medium text-slate-900">{person.employee_name}</Typography>
+      </div>
+      <div className="grid grid-cols-7 gap-1">
+        {days.map((day) => {
+          const key = day.format('YYYY-MM-DD')
+          const mark = byDate.get(key)
+          const status: MarkTone = mark?.status ?? 'unmarked'
+          const times = mark ? formatSpans(mark.spans) : ''
+          const statusLabel = legend.find((item) => item.tone === status)?.label ?? 'Not marked'
+          const label = `${person.employee_name}, ${day.format('D MMM YYYY')}, ${statusLabel}${times && times !== '—' ? `, ${times}` : ''}`
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-label={label}
+              title={label}
+              onClick={() => onOpenDay(key)}
+              className={`flex min-h-10 flex-col items-center justify-center rounded-md text-[11px] font-semibold ${tone[status]} ${
+                key === today ? 'ring-2 ring-blue-500 ring-offset-1' : ''
+              }`}
+            >
+              <span className="text-[10px] font-medium text-slate-500">{day.format('D')}</span>
+              {status === 'unmarked' ? '' : letter[status]}
+            </button>
+          )
+        })}
+      </div>
+    </li>
   )
 }
 
@@ -182,11 +266,11 @@ function RosterTable({
   const tableMinWidth = mode === 'month' ? 'min-w-[1524px]' : 'min-w-[468px]'
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-[10px] border border-slate-200 bg-white">
       <Table size="small" className={`w-full table-fixed ${tableMinWidth}`}>
         <TableHead>
           <TableRow>
-            <TableCell className="sticky left-0 z-10 w-40 min-w-40 border-r border-slate-200 bg-white">
+            <TableCell className="sticky left-0 z-10 w-40 min-w-40 border-r border-slate-200 bg-[#fafafb] text-xs font-medium text-slate-500">
               Employee
             </TableCell>
             {days.map((day) => {
@@ -197,7 +281,7 @@ function RosterTable({
                 <TableCell
                   key={key}
                   align="center"
-                  className={`w-11 min-w-11 !px-0 !py-2 ${weekend ? 'bg-slate-50' : 'bg-white'}`}
+                  className={`w-11 min-w-11 !px-0 !py-2 ${weekend ? 'bg-slate-50' : 'bg-[#fafafb]'}`}
                 >
                   <span className="block text-[10px] font-medium uppercase tracking-wide text-slate-400">
                     {day.format('dd')}
@@ -215,8 +299,13 @@ function RosterTable({
             const byDate = new Map(person.days.map((day) => [day.work_date, day]))
             return (
               <TableRow key={person.employee_id} hover>
-                <TableCell className="sticky left-0 z-10 truncate border-r border-slate-200 bg-white font-medium">
-                  {person.employee_name}
+                <TableCell className="sticky left-0 z-10 border-r border-slate-200 bg-white">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-700">
+                      {initials(person.employee_name)}
+                    </span>
+                    <span className="truncate font-medium">{person.employee_name}</span>
+                  </div>
                 </TableCell>
                 {days.map((day) => {
                   const key = day.format('YYYY-MM-DD')

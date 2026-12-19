@@ -3,15 +3,24 @@ import { useSearchParams } from 'react-router-dom'
 import Alert from '@mui/material/Alert'
 import Button from '@mui/material/Button'
 import CircularProgress from '@mui/material/CircularProgress'
+import InputAdornment from '@mui/material/InputAdornment'
+import Table from '@mui/material/Table'
+import TableBody from '@mui/material/TableBody'
+import TableCell from '@mui/material/TableCell'
+import TableHead from '@mui/material/TableHead'
+import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { DatePicker } from '@mui/x-date-pickers/DatePicker'
+import SearchIcon from '@mui/icons-material/Search'
 import { AttendanceTimes } from '@/features/attendance/components/AttendanceTimes'
+import { DayPicker } from '@/features/attendance/components/DayPicker'
+import { WorkedCell } from '@/features/attendance/components/WorkedCell'
 import {
   draftToSpans,
   formatSpans,
+  initials,
   validateDraft,
   type Draft,
   type DraftSpan,
@@ -21,6 +30,7 @@ import { useCan } from '@/features/auth/useSession'
 import { StatusChip } from '@/components/ui/StatusChip/StatusChip'
 import { AttendancePeriodView } from '@/features/attendance/components/AttendancePeriodView'
 import { useAttendanceDay, useSaveAttendanceDay } from '@/features/attendance/useAttendance'
+import { useIsMobile } from '@/hooks/useIsMobile'
 import { dayjs } from '@/utils/dayjs'
 
 type AttendanceView = 'today' | 'week' | 'month'
@@ -46,8 +56,50 @@ function toDrafts(items: AttendanceRosterItem[]): Record<string, Draft> {
   return drafts
 }
 
-function isStatus(value: unknown): value is AttendanceStatus {
-  return value === 'present' || value === 'half_day' || value === 'absent' || value === 'leave'
+function countStatus(items: AttendanceRosterItem[], drafts: Record<string, Draft>, status: AttendanceStatus | null) {
+  return items.filter((item) => (drafts[item.employee_id]?.status ?? item.status) === status).length
+}
+
+function EmployeeMark({ name, unmarked }: { name: string; unmarked: boolean }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2.5">
+      <span
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+          unmarked ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'
+        }`}
+      >
+        {initials(name)}
+      </span>
+      <Typography className="truncate font-medium text-slate-900">{name}</Typography>
+    </div>
+  )
+}
+
+function StatusButtons({
+  name,
+  value,
+  onChange,
+}: {
+  name: string
+  value: AttendanceStatus | null
+  onChange: (status: AttendanceStatus) => void
+}) {
+  return (
+    <div role="group" aria-label={`Status for ${name}`} className="flex w-full flex-wrap gap-1 md:w-auto md:flex-nowrap">
+      {statuses.map((status) => (
+        <Button
+          key={status.value}
+          size="small"
+          variant={value === status.value ? 'contained' : 'outlined'}
+          color="inherit"
+          className="flex-1 md:flex-none"
+          onClick={() => onChange(status.value)}
+        >
+          {status.label}
+        </Button>
+      ))}
+    </div>
+  )
 }
 
 function DaySheet() {
@@ -61,6 +113,7 @@ function DaySheet() {
   const [formError, setFormError] = useState<string | null>(null)
   const canMark = useCan('attendance.write')
   const canEditTimes = canMark || useCan('self.write')
+  const isMobile = useIsMobile()
 
   useEffect(() => {
     const data = rosterQuery.data
@@ -146,54 +199,129 @@ function DaySheet() {
     saveMutation.mutate({ work_date: workDate, marks })
   }
 
+  function changeDate(next: string) {
+    setParams({ date: next })
+    saveMutation.reset()
+  }
+
+  function timesBlock(item: AttendanceRosterItem, draft: Draft) {
+    const unmarked = canMark && draft.status === null
+    const showTimes = canMark ? draft.status !== null && draft.status !== 'absent' : draft.status !== 'absent'
+    if (unmarked) {
+      return (
+        <Typography variant="body2" className="font-medium text-amber-800">
+          Not marked yet. Pick a status
+        </Typography>
+      )
+    }
+    if (!canMark && draft.status !== 'absent' && canEditTimes) {
+      return (
+        <div className="flex flex-col gap-2">
+          <Typography variant="body2" color="text.secondary">
+            Add each in and out time. A day can have more than one pair.
+          </Typography>
+          <AttendanceTimes spans={draft.spans} onChange={(spans) => setSpans(item.employee_id, spans)} />
+        </div>
+      )
+    }
+    if (showTimes && canEditTimes) {
+      return <AttendanceTimes spans={draft.spans} onChange={(spans) => setSpans(item.employee_id, spans)} />
+    }
+    if (!canEditTimes && item.status && item.status !== 'absent') {
+      return (
+        <Typography variant="body2" color="text.secondary">
+          {formatSpans(item.spans)}
+        </Typography>
+      )
+    }
+    return (
+      <Typography variant="body2" className="text-slate-500">
+        —
+      </Typography>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      {canEditTimes ? (
-        <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-          {canMark ? (
-            <Button
-              variant="outlined"
-              className="w-full sm:w-auto"
-              disabled={items.length === 0}
-              onClick={markAllPresent}
-            >
-              Mark all present
-            </Button>
-          ) : null}
-          <Button
-            variant="contained"
-            className="w-full sm:w-auto"
-            loading={saveMutation.isPending}
-            disabled={items.length === 0 || rosterQuery.isPending}
-            onClick={handleSave}
-          >
-            Save
-          </Button>
-        </div>
-      ) : null}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <DatePicker
-          label="Date"
-          value={dayjs(workDate)}
-          onChange={(value) => {
-            if (!value) return
-            setParams({ date: value.format('YYYY-MM-DD') })
-            saveMutation.reset()
-          }}
-          slotProps={{ textField: { size: 'small' } }}
-          className="w-full sm:w-56"
-        />
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
+        <DayPicker date={workDate} onChange={changeDate} />
         {canMark ? (
           <TextField
-            label="Search"
             size="small"
             value={search}
-            placeholder="Employee name"
+            placeholder="Search employees"
             onChange={(event) => setSearch(event.target.value)}
-            className="w-full md:max-w-xs"
+            className="w-full xl:max-w-xs"
+            slotProps={{
+              htmlInput: { 'aria-label': 'Search employees' },
+              input: {
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              },
+            }}
           />
         ) : null}
+        {canEditTimes ? (
+          <div className="flex w-full flex-col gap-2 sm:flex-row xl:ml-auto xl:w-auto">
+            {canMark ? (
+              <Button
+                variant="outlined"
+                className="w-full sm:w-auto"
+                disabled={items.length === 0}
+                onClick={markAllPresent}
+              >
+                Mark all present
+              </Button>
+            ) : null}
+            <Button
+              variant="contained"
+              className="w-full sm:w-auto"
+              loading={saveMutation.isPending}
+              disabled={items.length === 0 || rosterQuery.isPending}
+              onClick={handleSave}
+            >
+              Save
+            </Button>
+          </div>
+        ) : null}
       </div>
+      {rosterQuery.isSuccess && items.length > 0 ? (
+        <div className="flex flex-wrap gap-x-7 gap-y-2 px-0.5 text-[13px] text-slate-500">
+          <span>
+            <strong className="text-[15px] font-semibold tabular-nums text-slate-900">
+              {countStatus(items, drafts, 'present')}
+            </strong>{' '}
+            present
+          </span>
+          <span>
+            <strong className="text-[15px] font-semibold tabular-nums text-slate-900">
+              {countStatus(items, drafts, 'half_day')}
+            </strong>{' '}
+            half day
+          </span>
+          <span>
+            <strong className="text-[15px] font-semibold tabular-nums text-slate-900">
+              {countStatus(items, drafts, 'absent')}
+            </strong>{' '}
+            absent
+          </span>
+          <span>
+            <strong className="text-[15px] font-semibold tabular-nums text-slate-900">
+              {countStatus(items, drafts, 'leave')}
+            </strong>{' '}
+            on leave
+          </span>
+          <span>
+            <strong className="text-[15px] font-semibold tabular-nums text-amber-700">
+              {countStatus(items, drafts, null)}
+            </strong>{' '}
+            not marked
+          </span>
+        </div>
+      ) : null}
       {rosterQuery.isPending ? (
         <div className="flex justify-center p-8">
           <CircularProgress />
@@ -208,58 +336,88 @@ function DaySheet() {
       {rosterQuery.isSuccess && items.length > 0 && visible.length === 0 ? (
         <Typography color="text.secondary">No matching employees</Typography>
       ) : null}
-      {rosterQuery.isSuccess ? (
-        <div className="flex flex-col gap-3">
+      {rosterQuery.isSuccess && visible.length > 0 && isMobile ? (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {visible.map((item) => {
             const draft = drafts[item.employee_id]
             if (!draft) return null
+            const unmarked = canMark && draft.status === null
             return (
-              <article key={item.employee_id} className="rounded-lg border border-slate-200 bg-white p-4">
-                <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-                  <Typography variant="subtitle1">{item.employee_name}</Typography>
+              <li
+                key={item.employee_id}
+                className={`rounded-[10px] border border-slate-200 p-4 ${unmarked ? 'bg-amber-50' : 'bg-white'}`}
+              >
+                <div className="flex flex-col gap-1">
+                  <EmployeeMark name={item.employee_name} unmarked={unmarked} />
+                  <WorkedCell
+                    spans={draft.spans}
+                    empty={draft.status === null || draft.status === 'absent' || draft.status === 'leave'}
+                  />
+                </div>
+                <div className="mt-3">
                   {canMark ? (
-                    <ToggleButtonGroup
-                      exclusive
-                      size="small"
+                    <StatusButtons
+                      name={item.employee_name}
                       value={draft.status}
-                      onChange={(_, value) => {
-                        if (isStatus(value)) setStatus(item.employee_id, value)
-                      }}
-                      className="w-full md:w-auto"
-                    >
-                      {statuses.map((status) => (
-                        <ToggleButton key={status.value} value={status.value} className="flex-1 md:flex-none">
-                          {status.label}
-                        </ToggleButton>
-                      ))}
-                    </ToggleButtonGroup>
+                      onChange={(status) => setStatus(item.employee_id, status)}
+                    />
                   ) : (
                     <StatusChip status={item.status} />
                   )}
                 </div>
-                {canMark && draft.status === null ? (
-                  <Typography variant="body2" color="text.secondary" className="mt-3">
-                    Not marked
-                  </Typography>
-                ) : null}
-                {!canMark && draft.status !== 'absent' ? (
-                  <Typography variant="body2" color="text.secondary" className="mt-3">
-                    Add each in and out time. A day can have more than one pair.
-                  </Typography>
-                ) : null}
-                {(canMark ? draft.status !== null && draft.status !== 'absent' : draft.status !== 'absent') ? (
-                  <div className="mt-3">
-                    <AttendanceTimes spans={draft.spans} onChange={(spans) => setSpans(item.employee_id, spans)} />
-                  </div>
-                ) : null}
-                {!canEditTimes && item.status && item.status !== 'absent' ? (
-                  <Typography variant="body2" color="text.secondary" className="mt-3">
-                    {formatSpans(item.spans)}
-                  </Typography>
-                ) : null}
-              </article>
+                <div className="mt-3">{timesBlock(item, draft)}</div>
+              </li>
             )
           })}
+        </ul>
+      ) : null}
+      {rosterQuery.isSuccess && visible.length > 0 && !isMobile ? (
+        <div className="overflow-x-auto rounded-[10px] border border-slate-200 bg-white">
+          <Table>
+            <TableHead>
+              <TableRow>
+                <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Employee</TableCell>
+                <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">Status</TableCell>
+                <TableCell className="bg-[#fafafb] text-xs font-medium text-slate-500">In – Out</TableCell>
+                <TableCell align="right" className="bg-[#fafafb] text-xs font-medium text-slate-500">
+                  Worked
+                </TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {visible.map((item) => {
+                const draft = drafts[item.employee_id]
+                if (!draft) return null
+                const unmarked = canMark && draft.status === null
+                const rowClass = unmarked ? 'bg-amber-50' : undefined
+                return (
+                  <TableRow key={item.employee_id}>
+                    <TableCell className={rowClass}>
+                      <EmployeeMark name={item.employee_name} unmarked={unmarked} />
+                    </TableCell>
+                    <TableCell className={rowClass}>
+                      {canMark ? (
+                        <StatusButtons
+                          name={item.employee_name}
+                          value={draft.status}
+                          onChange={(status) => setStatus(item.employee_id, status)}
+                        />
+                      ) : (
+                        <StatusChip status={item.status} />
+                      )}
+                    </TableCell>
+                    <TableCell className={rowClass}>{timesBlock(item, draft)}</TableCell>
+                    <TableCell align="right" className={rowClass}>
+                      <WorkedCell
+                        spans={draft.spans}
+                        empty={draft.status === null || draft.status === 'absent' || draft.status === 'leave'}
+                      />
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </div>
       ) : null}
     </div>
@@ -270,6 +428,13 @@ export function AttendancePage() {
   const [params, setParams] = useSearchParams()
   const viewParam = params.get('view')
   const view: AttendanceView = viewParam === 'week' || viewParam === 'month' ? viewParam : 'today'
+  const workDate = params.get('date') ?? dayjs().format('YYYY-MM-DD')
+  const subtitle =
+    view === 'today'
+      ? dayjs(workDate).format('dddd, D MMMM YYYY')
+      : view === 'week'
+        ? 'Week view'
+        : 'Month view'
 
   function setView(next: AttendanceView) {
     if (next === 'today') {
@@ -280,14 +445,21 @@ export function AttendancePage() {
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <Typography variant="h5">Attendance</Typography>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <Typography variant="h5" className="font-semibold tracking-tight text-slate-900">
+            Attendance
+          </Typography>
+          <Typography variant="body2" className="mt-1 text-slate-500">
+            {subtitle}
+          </Typography>
+        </div>
         <ToggleButtonGroup
           exclusive
           size="small"
           value={view}
-          aria-label="Attendance view"
+          aria-label="Range"
           onChange={(_, value) => {
             if (value === 'today' || value === 'week' || value === 'month') setView(value)
           }}

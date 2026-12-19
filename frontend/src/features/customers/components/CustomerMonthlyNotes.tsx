@@ -35,7 +35,7 @@ export function CustomerMonthlyNotes({ customerId, canWrite }: { customerId: str
       ) : null}
       {notesQuery.isError ? <Alert severity="error">{notesQuery.error.message}</Alert> : null}
       {notesQuery.isSuccess ? (
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-4">
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4">
           {saveNotes.isError ? <Alert severity="error">{saveNotes.error.message}</Alert> : null}
           {canWrite ? (
             <>
