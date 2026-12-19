@@ -1,4 +1,9 @@
+import { useState, type MouseEvent } from 'react'
+import IconButton from '@mui/material/IconButton'
+import InputAdornment from '@mui/material/InputAdornment'
 import TextField from '@mui/material/TextField'
+import VisibilityIcon from '@mui/icons-material/Visibility'
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff'
 import type { CustomerInput } from '@/features/customers/customerApi'
 
 const phonePattern = /^\+?[0-9][0-9\s()-]{6,18}$/
@@ -15,6 +20,8 @@ export function validateCustomer(values: CustomerInput): string | null {
   if (!/^\d+$/.test(values.spend_limit.trim()) || Number(values.spend_limit) > 10000000) {
     return 'Enter a spend limit from 0 to 10000000'
   }
+  if (values.password.trim() && values.password.trim().length < 8) return 'Password must be at least 8 characters'
+  if (values.password.trim() && !values.email.trim()) return 'Enter an email to enable login'
   return null
 }
 
@@ -22,9 +29,12 @@ export type CustomerFieldsProps = {
   values: CustomerInput
   onChange: (values: CustomerInput) => void
   disabled?: boolean
+  loginEnabled?: boolean
 }
 
-export function CustomerFields({ values, onChange, disabled = false }: CustomerFieldsProps) {
+export function CustomerFields({ values, onChange, disabled = false, loginEnabled = false }: CustomerFieldsProps) {
+  const [showPassword, setShowPassword] = useState(false)
+
   function setField(field: keyof CustomerInput, value: string) {
     onChange({ ...values, [field]: value })
   }
@@ -94,7 +104,40 @@ export function CustomerFields({ values, onChange, disabled = false }: CustomerF
         fullWidth
         value={values.email}
         disabled={disabled}
+        helperText="Used for customer sign in"
         onChange={(event) => setField('email', event.target.value)}
+      />
+      <TextField
+        label="Password"
+        type={showPassword ? 'text' : 'password'}
+        fullWidth
+        value={values.password}
+        disabled={disabled}
+        autoComplete="new-password"
+        helperText={
+          loginEnabled
+            ? 'Leave blank to keep the current password.'
+            : 'At least 8 characters. Leave blank if they should not sign in yet.'
+        }
+        onChange={(event) => setField('password', event.target.value)}
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton
+                  type="button"
+                  edge="end"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  disabled={disabled}
+                  onMouseDown={(event: MouseEvent<HTMLButtonElement>) => event.preventDefault()}
+                  onClick={() => setShowPassword((current) => !current)}
+                >
+                  {showPassword ? <VisibilityOffIcon /> : <VisibilityIcon />}
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
       />
       <TextField
         label="Phone"

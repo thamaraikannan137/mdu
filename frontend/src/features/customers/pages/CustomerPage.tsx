@@ -21,6 +21,8 @@ import PlaceOutlinedIcon from '@mui/icons-material/PlaceOutlined'
 import { useCan } from '@/features/auth/useSession'
 import { CustomerCredentials } from '@/features/customers/components/CustomerCredentials'
 import { CustomerForm } from '@/features/customers/components/CustomerForm'
+import { CustomerMonthlyNotes } from '@/features/customers/components/CustomerMonthlyNotes'
+import { CustomerPaymentRequests } from '@/features/customers/components/CustomerPaymentRequests'
 import { CustomerPosts } from '@/features/customers/components/CustomerPosts'
 import { MoneySection } from '@/features/money/components/MoneySection'
 import { toCustomerInput, type Customer, type CustomerInput } from '@/features/customers/customerApi'
@@ -93,6 +95,12 @@ function CustomerProfile({ customer, actions }: { customer: Customer; actions?: 
         </div>
         <div className="flex flex-col gap-2 border-t border-slate-100 pt-4">
           <Typography variant="body2" color="text.secondary">
+            Sign in
+          </Typography>
+          <Typography variant="body2">{customer.login_enabled ? 'Enabled' : 'No password yet'}</Typography>
+        </div>
+        <div className="flex flex-col gap-2 border-t border-slate-100 pt-4">
+          <Typography variant="body2" color="text.secondary">
             Address
           </Typography>
           {address.length > 0 ? (
@@ -138,7 +146,7 @@ export function CustomerPage() {
   const canReadMoney = useCan('money.read')
   const canWriteMoney = useCan('money.write')
   const [editing, setEditing] = useState(false)
-  const [section, setSection] = useState<'posts' | 'payments' | 'credentials'>('posts')
+  const [section, setSection] = useState<'posts' | 'notes' | 'payments' | 'credentials'>('posts')
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [loadedId, setLoadedId] = useState('')
   const [values, setValues] = useState<CustomerInput | null>(null)
@@ -197,6 +205,7 @@ export function CustomerPage() {
                     pending={updateCustomer.isPending}
                     errorMessage={updateCustomer.isError ? updateCustomer.error.message : undefined}
                     submitLabel="Save"
+                    loginEnabled={customer.login_enabled}
                     onCancel={() => {
                       setValues(toCustomerInput(customer))
                       setEditing(false)
@@ -219,12 +228,13 @@ export function CustomerPage() {
               )}
               <Tabs
                 value={section === 'payments' && !canReadMoney ? 'posts' : section}
-                onChange={(_event, value: 'posts' | 'payments' | 'credentials') => setSection(value)}
+                onChange={(_event, value: 'posts' | 'notes' | 'payments' | 'credentials') => setSection(value)}
                 variant="scrollable"
                 scrollButtons={false}
                 aria-label="Customer activity"
               >
                 <Tab value="posts" label="Posts" id="customer-tab-posts" aria-controls="customer-panel-posts" />
+                <Tab value="notes" label="Monthly notes" id="customer-tab-notes" aria-controls="customer-panel-notes" />
                 {canReadMoney ? (
                   <Tab
                     value="payments"
@@ -254,6 +264,14 @@ export function CustomerPage() {
                   showTitle={false}
                 />
               </div>
+              <div
+                role="tabpanel"
+                id="customer-panel-notes"
+                aria-labelledby="customer-tab-notes"
+                hidden={section !== 'notes'}
+              >
+                <CustomerMonthlyNotes customerId={customer.id} canWrite={canEdit} />
+              </div>
               {canReadMoney ? (
                 <div
                   role="tabpanel"
@@ -261,12 +279,15 @@ export function CustomerPage() {
                   aria-labelledby="customer-tab-payments"
                   hidden={section !== 'payments'}
                 >
-                  <MoneySection
-                    customerId={customer.id}
-                    spendLimit={customer.spend_limit}
-                    canWrite={canWriteMoney}
-                    showTitle={false}
-                  />
+                  <div className="flex flex-col gap-6">
+                    <CustomerPaymentRequests customerId={customer.id} canWrite={canWriteMoney} />
+                    <MoneySection
+                      customerId={customer.id}
+                      spendLimit={customer.spend_limit}
+                      canWrite={canWriteMoney}
+                      showTitle={false}
+                    />
+                  </div>
                 </div>
               ) : null}
               <div

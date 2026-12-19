@@ -16,6 +16,7 @@ export type Customer = {
   video_limit: number
   poster_limit: number
   spend_limit: number
+  login_enabled: boolean
   created_at: string
   updated_at: string
   created_by: string | null
@@ -36,6 +37,7 @@ export type CustomerInput = {
   video_limit: string
   poster_limit: string
   spend_limit: string
+  password: string
 }
 
 export type CustomerPage = {
@@ -60,6 +62,7 @@ export function emptyCustomerInput(): CustomerInput {
     video_limit: '',
     poster_limit: '',
     spend_limit: '',
+    password: '',
   }
 }
 
@@ -78,15 +81,18 @@ export function toCustomerInput(customer: Customer): CustomerInput {
     video_limit: String(customer.video_limit),
     poster_limit: String(customer.poster_limit),
     spend_limit: String(customer.spend_limit),
+    password: '',
   }
 }
 
 function customerPayload(input: CustomerInput) {
+  const { password, ...details } = input
   return {
-    ...input,
+    ...details,
     video_limit: Number(input.video_limit),
     poster_limit: Number(input.poster_limit),
     spend_limit: Number(input.spend_limit),
+    ...(password.trim() ? { password: password.trim() } : {}),
   }
 }
 
@@ -130,4 +136,82 @@ export function fetchCustomerCredentials(customerId: string): Promise<CustomerCr
 
 export function saveCustomerCredentials(customerId: string, items: CustomerCredential[]): Promise<CustomerCredentials> {
   return api.put<CustomerCredentials>(`/customers/${customerId}/credentials`, { items })
+}
+
+export type CustomerMonthlyNote = {
+  customer_id: string
+  month: string
+  body: string | null
+  updated_at: string | null
+}
+
+export function fetchCustomerNotes(customerId: string, month: string): Promise<CustomerMonthlyNote> {
+  return api.get<CustomerMonthlyNote>(`/customers/${customerId}/notes?month=${month}`)
+}
+
+export function saveCustomerNotes(customerId: string, month: string, body: string): Promise<CustomerMonthlyNote> {
+  return api.put<CustomerMonthlyNote>(`/customers/${customerId}/notes?month=${month}`, { body })
+}
+
+export type PaymentRequestStatus = 'pending' | 'paid'
+
+export type PaymentRequest = {
+  id: string
+  customer_id: string
+  month: string
+  amount_paise: number
+  due_on: string | null
+  note: string | null
+  status: PaymentRequestStatus
+  last_reminded_at: string | null
+  reminder_count: number
+  created_at: string
+  updated_at: string
+  created_by: string | null
+  updated_by: string | null
+}
+
+export type PaymentRequestList = {
+  items: PaymentRequest[]
+}
+
+export type PaymentRequestInput = {
+  month: string
+  amount_paise: number
+  due_on: string | null
+  note: string | null
+}
+
+export type PaymentReminder = PaymentRequest & {
+  company_name: string
+  email: string | null
+  phone: string | null
+  message: string
+}
+
+export function fetchCustomerPaymentRequests(customerId: string): Promise<PaymentRequestList> {
+  return api.get<PaymentRequestList>(`/customers/${customerId}/payment-requests`)
+}
+
+export function createCustomerPaymentRequest(
+  customerId: string,
+  input: PaymentRequestInput,
+): Promise<PaymentRequest> {
+  return api.post<PaymentRequest>(`/customers/${customerId}/payment-requests`, input)
+}
+
+export function updateCustomerPaymentRequest(
+  customerId: string,
+  requestId: string,
+  input: { status?: PaymentRequestStatus },
+): Promise<PaymentRequest> {
+  return api.patch<PaymentRequest>(`/customers/${customerId}/payment-requests/${requestId}`, input)
+}
+
+export function sendCustomerPaymentReminder(customerId: string, requestId: string): Promise<PaymentReminder> {
+  return api.post<PaymentReminder>(`/customers/${customerId}/payment-requests/${requestId}/remind`, {})
+}
+
+export function deleteCustomerPaymentRequest(customerId: string, requestId: string): Promise<void> {
+  return api.delete(`/customers/${customerId}/payment-requests/${requestId}`)
 }

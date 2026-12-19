@@ -15,8 +15,11 @@ import { EmployeePage } from '@/features/employees/pages/EmployeePage'
 import { EmployeesPage } from '@/features/employees/pages/EmployeesPage'
 import { ProfilePage } from '@/features/employees/pages/ProfilePage'
 import { MoneyPage } from '@/features/money/pages/MoneyPage'
+import { PortalNotesPage } from '@/features/portal/pages/PortalNotesPage'
+import { PortalPaymentsPage } from '@/features/portal/pages/PortalPaymentsPage'
+import { PortalProgressPage } from '@/features/portal/pages/PortalProgressPage'
 import { getAccessToken } from '@/services/token'
-import { GuestOnly, HomeRedirect, RequirePermission } from '@/routes/guards'
+import { GuestOnly, HomeRedirect, RequirePermission, RequirePortal, RequireStaff } from '@/routes/guards'
 
 function RequireAuth() {
   if (!getAccessToken()) return <Navigate to="/login" replace />
@@ -36,7 +39,38 @@ export function AppRoutes() {
       />
       <Route element={<RequireAuth />}>
         <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/profile" element={<ProfilePage />} />
+        <Route
+          path="/notes"
+          element={
+            <RequirePortal>
+              <PortalNotesPage />
+            </RequirePortal>
+          }
+        />
+        <Route
+          path="/progress"
+          element={
+            <RequirePortal>
+              <PortalProgressPage />
+            </RequirePortal>
+          }
+        />
+        <Route
+          path="/payments"
+          element={
+            <RequirePortal>
+              <PortalPaymentsPage />
+            </RequirePortal>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <RequireStaff>
+              <ProfilePage />
+            </RequireStaff>
+          }
+        />
         <Route
           path="/employees"
           element={
@@ -126,7 +160,14 @@ export function AppRoutes() {
           }
         />
         <Route path="/attendance/calendar" element={<Navigate to="/attendance?view=week" replace />} />
-        <Route path="/attendance" element={<AttendancePage />} />
+        <Route
+          path="/attendance"
+          element={
+            <RequireStaff>
+              <AttendancePage />
+            </RequireStaff>
+          }
+        />
       </Route>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="*" element={<HomeRedirect />} />

@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.customer import Customer
 from app.models.user import User
 from app.schemas.user import UserCreate, UserUpdate
 from app.services.search import contains_pattern
@@ -42,10 +43,23 @@ async def register(session: AsyncSession, data: UserCreate) -> User:
 
 
 async def update_user(session: AsyncSession, user: User, data: UserUpdate, actor_id: UUID) -> User:
-    for key, value in data.model_dump(exclude_unset=True).items():
+    changes = data.model_dump(exclude_unset=True)
+    email = changes.get("email")
+    customer = await session.scalar(select(Customer).where(Customer.user_id == user.id))
+    if isinstance(email, str) and customer is not None:
+        taken_customer = await session.scalar(
+            select(Customer).where(Customer.email == email, Customer.id != customer.id)
+        )
+        if taken_customer is not None:
+            raise EmailAlreadyUsed
+    for key, value in changes.items():
         if value is None:
             continue
         setattr(user, key, value)
+    if customer is not None and isinstance(email, str):
+        customer.email = email
+        customer.updated_at = datetime.now(UTC)
+        customer.updated_by = actor_id
     user.updated_at = datetime.now(UTC)
     user.updated_by = actor_id
     try:

@@ -18,6 +18,8 @@ export type Session = {
   user: User
   employee_id: string | null
   employee_name: string | null
+  customer_id: string | null
+  customer_name: string | null
   role: string | null
   permissions: string[]
 }

@@ -12,6 +12,7 @@ export type CustomerFormProps = {
   pending: boolean
   errorMessage?: string
   submitLabel: string
+  loginEnabled?: boolean
 }
 
 export function CustomerForm({
@@ -22,6 +23,7 @@ export function CustomerForm({
   pending,
   errorMessage,
   submitLabel,
+  loginEnabled = false,
 }: CustomerFormProps) {
   const [formError, setFormError] = useState<string | null>(null)
   const message = formError ?? errorMessage ?? null
@@ -40,6 +42,7 @@ export function CustomerForm({
       <CustomerFields
         values={values}
         disabled={pending}
+        loginEnabled={loginEnabled}
         onChange={(next) => {
           setFormError(null)
           onChange(next)

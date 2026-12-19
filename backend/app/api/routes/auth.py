@@ -22,10 +22,13 @@ async def register_user(data: UserCreate, session: AsyncSession = Depends(get_db
 
 def _session(access: Access) -> SessionRead:
     employee = access.employee
+    customer = access.customer
     return SessionRead(
         user=UserRead.model_validate(access.user),
         employee_id=employee.id if employee is not None else None,
         employee_name=employee.display_name if employee is not None else None,
+        customer_id=customer.id if customer is not None else None,
+        customer_name=customer.company_name if customer is not None else None,
         role=access.role,
         permissions=sorted(access.permissions),
     )

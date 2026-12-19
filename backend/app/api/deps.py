@@ -58,3 +58,9 @@ def visible_employee_id(access: Access, broad: str) -> UUID | None:
     if access.employee is not None and access.allows("self.read"):
         return access.employee.id
     raise HTTPException(status_code=403, detail="You can only view your own data")
+
+
+async def require_portal(access: Access = Depends(get_access)) -> Access:
+    if access.customer is None or not access.allows("portal.read"):
+        raise HTTPException(status_code=403, detail="You can only view your own data")
+    return access

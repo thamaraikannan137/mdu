@@ -12,6 +12,7 @@ import type { AttendanceRosterItem, AttendanceSpan, AttendanceStatus } from '@/f
 import { formatClock, formatSpans } from '@/features/attendance/attendanceFormat'
 import { useAttendanceDay } from '@/features/attendance/useAttendance'
 import { useCan, useSession } from '@/features/auth/useSession'
+import { CustomerDashboardPage } from '@/features/portal/pages/CustomerDashboardPage'
 import { useTableQuery } from '@/hooks/useTableQuery'
 import { dayjs } from '@/utils/dayjs'
 
@@ -369,6 +370,7 @@ export function DashboardPage() {
       </div>
     )
   }
+  if (session.data?.customer_id) return <CustomerDashboardPage />
   if (session.data?.permissions.includes('attendance.read')) return <TeamDashboard />
   return <EmployeeDashboard />
 }

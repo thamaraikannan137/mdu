@@ -14,6 +14,8 @@ export function useLogin() {
         user: result.user,
         employee_id: result.employee_id,
         employee_name: result.employee_name,
+        customer_id: result.customer_id,
+        customer_name: result.customer_name,
         role: result.role,
         permissions: result.permissions,
       })

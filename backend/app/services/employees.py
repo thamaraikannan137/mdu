@@ -10,8 +10,12 @@ from sqlalchemy.orm import selectinload
 from app.models.attendance import Attendance, AttendancePunch
 from app.models.company import Company
 from app.models.customer import Customer
+from app.models.customer_credential import CustomerCredential
+from app.models.customer_monthly_note import CustomerMonthlyNote
 from app.models.customer_post import CustomerPost
+from app.models.lead import Lead
 from app.models.money_entry import MoneyEntry
+from app.models.payment_request import PaymentRequest
 from app.models.employee import Employee
 from app.models.role import Permission, Role
 from app.models.user import User
@@ -194,7 +198,22 @@ async def delete_employee(session: AsyncSession, employee: Employee, actor_id: U
 
 
 async def _clear_user_references(session: AsyncSession, user_id: UUID) -> None:
-    for model in (User, Employee, Customer, CustomerPost, Company, MoneyEntry, Attendance, AttendancePunch, Role, Permission):
+    for model in (
+        User,
+        Employee,
+        Customer,
+        CustomerPost,
+        CustomerCredential,
+        CustomerMonthlyNote,
+        Company,
+        MoneyEntry,
+        PaymentRequest,
+        Attendance,
+        AttendancePunch,
+        Lead,
+        Role,
+        Permission,
+    ):
         await session.execute(
             update(model)
             .where(model.created_by == user_id)

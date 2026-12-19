@@ -29,6 +29,8 @@ class SessionRead(BaseModel):
     user: UserRead
     employee_id: UUID | None
     employee_name: str | None
+    customer_id: UUID | None
+    customer_name: str | None
     role: str | None
     permissions: list[str]
 

@@ -16,8 +16,10 @@ import DashboardOutlinedIcon from '@mui/icons-material/DashboardOutlined'
 import EventAvailableOutlinedIcon from '@mui/icons-material/EventAvailableOutlined'
 import GroupsOutlinedIcon from '@mui/icons-material/GroupsOutlined'
 import MenuIcon from '@mui/icons-material/Menu'
+import NotesOutlinedIcon from '@mui/icons-material/NotesOutlined'
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined'
 import PersonSearchOutlinedIcon from '@mui/icons-material/PersonSearchOutlined'
+import TimelineOutlinedIcon from '@mui/icons-material/TimelineOutlined'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { BrandMark } from '@/components/BrandMark'
 import { queryClient } from '@/app/queryClient'
@@ -25,7 +27,7 @@ import { useSession } from '@/features/auth/useSession'
 import { useIsMobile } from '@/hooks/useIsMobile'
 import { setAccessToken } from '@/services/token'
 
-const items = [
+const staffItems = [
   { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon />, permission: '' },
   { to: '/employees', label: 'Employees', icon: <GroupsOutlinedIcon />, permission: 'employees.read' },
   { to: '/customers', label: 'Customers', icon: <BusinessOutlinedIcon />, permission: 'customers.read' },
@@ -33,6 +35,13 @@ const items = [
   { to: '/money', label: 'Money', icon: <PaymentsOutlinedIcon />, permission: 'money.read' },
   { to: '/company', label: 'Company', icon: <ApartmentOutlinedIcon />, permission: 'company.read' },
   { to: '/attendance', label: 'Attendance', icon: <EventAvailableOutlinedIcon />, permission: '' },
+]
+
+const customerItems = [
+  { to: '/dashboard', label: 'Dashboard', icon: <DashboardOutlinedIcon /> },
+  { to: '/notes', label: 'Monthly notes', icon: <NotesOutlinedIcon /> },
+  { to: '/progress', label: 'Progress tracker', icon: <TimelineOutlinedIcon /> },
+  { to: '/payments', label: 'Payments', icon: <PaymentsOutlinedIcon /> },
 ]
 
 const profileItem = { to: '/profile', label: 'Profile', icon: <AccountCircleOutlinedIcon /> }
@@ -45,14 +54,22 @@ function isSelected(path: string, to: string): boolean {
   if (to === '/money') return path.startsWith('/money')
   if (to === '/company') return path.startsWith('/company')
   if (to === '/profile') return path.startsWith('/profile')
+  if (to === '/notes') return path.startsWith('/notes')
+  if (to === '/progress') return path.startsWith('/progress')
+  if (to === '/payments') return path.startsWith('/payments')
   return path === to
 }
 
 function SideNav({ onNavigate }: { onNavigate: (to: string) => void }) {
   const { pathname } = useLocation()
   const session = useSession()
+  const isCustomer = Boolean(session.data?.customer_id)
   const hasProfile = Boolean(session.data?.employee_id)
-  const nav = items.filter((item) => item.permission === '' || session.data?.permissions.includes(item.permission))
+  const nav = session.isPending
+    ? []
+    : isCustomer
+      ? customerItems
+      : staffItems.filter((item) => item.permission === '' || session.data?.permissions.includes(item.permission))
 
   return (
     <nav className="flex h-full flex-col">
@@ -89,7 +106,7 @@ export function AppShell() {
   const isMobile = useIsMobile()
   const session = useSession()
   const [open, setOpen] = useState(false)
-  const who = session.data?.employee_name ?? session.data?.user.email
+  const who = session.data?.customer_name ?? session.data?.employee_name ?? session.data?.user.email
 
   useEffect(() => {
     if (!session.isError) return
